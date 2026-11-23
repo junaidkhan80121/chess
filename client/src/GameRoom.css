@@ -1,0 +1,255 @@
+.game-room {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: 0.75rem 1rem 1.25rem;
+  overflow: hidden;
+}
+
+.game-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(201, 162, 39, 0.1), transparent 55%),
+    linear-gradient(180deg, #12100c 0%, #0a0806 100%);
+  z-index: 0;
+}
+
+.game-header,
+.game-layout,
+.game-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.brand-mini {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--cream);
+  letter-spacing: 0.04em;
+}
+
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem 0.4rem 0.75rem;
+  background: rgba(42, 33, 24, 0.8);
+  border: 1px solid rgba(201, 162, 39, 0.25);
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--cream-muted);
+}
+
+.room-chip strong {
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  font-weight: 600;
+}
+
+.room-chip button,
+.leave-btn,
+.ghost-btn {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 162, 39, 0.35);
+  background: rgba(201, 162, 39, 0.12);
+  color: var(--gold);
+  padding: 0.35rem 0.7rem;
+}
+
+.leave-btn {
+  background: transparent;
+  color: var(--cream-muted);
+  border-color: rgba(232, 220, 200, 0.2);
+}
+
+.leave-btn:hover {
+  color: var(--cream);
+  border-color: rgba(232, 220, 200, 0.4);
+}
+
+.game-layout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.board-panel {
+  display: flex;
+  justify-content: center;
+}
+
+.side-panel {
+  width: min(92vw, 560px);
+}
+
+.player-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  background: rgba(26, 21, 16, 0.75);
+  border: 1px solid rgba(201, 162, 39, 0.15);
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
+}
+
+.player-card.active {
+  border-color: rgba(201, 162, 39, 0.55);
+  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.2);
+}
+
+.player-color {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream-muted);
+}
+
+.player-name {
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--cream);
+  flex: 1;
+}
+
+.you-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #1a1510;
+  background: var(--gold);
+  padding: 0.2rem 0.45rem;
+  border-radius: 4px;
+}
+
+.turn-pulse {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--gold);
+  animation: pulse-bar 1.4s ease-in-out infinite;
+}
+
+.game-footer {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: min(100%, 560px);
+  margin-inline: auto;
+}
+
+.status-main {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--cream);
+}
+
+.status-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--cream-muted);
+}
+
+.status-error {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: #e8a090;
+}
+
+.game-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.ghost-btn.danger {
+  border-color: rgba(180, 70, 50, 0.45);
+  color: #e8a090;
+  background: rgba(140, 40, 30, 0.15);
+}
+
+.last-san {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+
+@keyframes pulse-bar {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+@media (min-width: 900px) {
+  .game-layout {
+    display: grid;
+    grid-template-columns: 200px 1fr 200px;
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 1.5rem;
+    max-width: 1100px;
+    margin-inline: auto;
+    width: 100%;
+  }
+
+  .top-panel {
+    grid-column: 1;
+    width: 100%;
+  }
+
+  .bottom-panel {
+    grid-column: 3;
+    grid-row: 1;
+    width: 100%;
+  }
+
+  .board-panel {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .player-card {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 100px;
+    justify-content: center;
+  }
+}
