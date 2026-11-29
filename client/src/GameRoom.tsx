@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Chess, type Square } from "chess.js";
+import { useState } from "react";
 import { ChessBoard } from "./ChessBoard";
-import { CaptureAnimation } from "./CaptureAnimation";
-import type { CaptureEvent, Color, RoomState } from "./types";
+import type { Color, RoomState } from "./types";
 import "./GameRoom.css";
 
 interface Props {
@@ -26,48 +24,7 @@ export function GameRoom({
   onReset,
   onLeave,
 }: Props) {
-  const [capture, setCapture] = useState<CaptureEvent | null>(null);
-  const [captureQueued, setCaptureQueued] = useState(false);
   const [copied, setCopied] = useState(false);
-  const lastSanRef = useRef<string | null>(null);
-  const captureTimerRef = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(captureTimerRef.current), []);
-
-  useEffect(() => {
-    const move = state.lastMove;
-    if (!move?.captured || !move.san) return;
-    if (lastSanRef.current === move.san + move.from + move.to) return;
-    lastSanRef.current = move.san + move.from + move.to;
-
-    // Turn already flipped after the move on the server
-    const attackerColor = state.turn === "w" ? "b" : "w";
-    const victimColor: Color = attackerColor === "w" ? "b" : "w";
-
-    const after = new Chess(state.fen);
-    const landed = after.get(move.to as Square);
-    const attacker = landed?.type || "p";
-
-    const event: CaptureEvent = {
-      id: `${Date.now()}`,
-      attacker,
-      victim: move.captured,
-      attackerColor: attackerColor as Color,
-      victimColor,
-      square: move.to,
-      san: move.san,
-    };
-
-    // Let the board's slide animation land before the overlay covers it.
-    window.clearTimeout(captureTimerRef.current);
-    setCaptureQueued(true);
-    captureTimerRef.current = window.setTimeout(() => {
-      setCaptureQueued(false);
-      setCapture(event);
-    }, 340);
-  }, [state.lastMove, state.fen, state.turn]);
-
-  const clearCapture = useCallback(() => setCapture(null), []);
 
   async function copyCode() {
     try {
@@ -124,7 +81,6 @@ export function GameRoom({
             myColor={myColor}
             isSpectator={isSpectator}
             onMove={onMove}
-            animating={!!capture || captureQueued}
           />
         </main>
 
@@ -166,7 +122,6 @@ export function GameRoom({
         </div>
       </footer>
 
-      <CaptureAnimation event={capture} onDone={clearCapture} />
     </div>
   );
 }

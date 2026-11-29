@@ -123,14 +123,89 @@
   animation: piece-slide 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) backwards;
 }
 
-.piece-ghost {
+/* Capture strike: attacker hits at ~0.25s, everything below keys off that. */
+.piece-strike {
+  animation: piece-strike 0.45s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+.capture-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.victim-half {
   position: absolute;
   inset: 6%;
-  width: auto;
-  height: auto;
   z-index: 0;
-  pointer-events: none;
-  animation: piece-ghost 0.34s ease-in both;
+  display: grid;
+}
+
+.victim-half svg {
+  width: 100%;
+  height: 100%;
+}
+
+.victim-top {
+  clip-path: polygon(0 0, 100% 0, 100% 35%, 0 65%);
+  animation: half-top 0.75s cubic-bezier(0.3, 0, 0.4, 1) 0.25s forwards;
+}
+
+.victim-bottom {
+  clip-path: polygon(0 65%, 100% 35%, 100% 100%, 0 100%);
+  animation: half-bottom 0.75s cubic-bezier(0.5, 0, 0.75, 0) 0.28s forwards;
+}
+
+.fx-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 248, 224, 0.95) 0%, rgba(255, 210, 120, 0.55) 35%, transparent 70%);
+  opacity: 0;
+  animation: fx-flash 0.35s ease-out 0.24s forwards;
+}
+
+.fx-ring {
+  position: absolute;
+  inset: 25%;
+  z-index: 2;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 230, 160, 0.9);
+  opacity: 0;
+  animation: fx-ring 0.55s cubic-bezier(0.1, 0.6, 0.3, 1) 0.25s forwards;
+}
+
+.fx-slash {
+  position: absolute;
+  left: -10%;
+  top: 50%;
+  width: 120%;
+  height: 3px;
+  margin-top: -1.5px;
+  z-index: 3;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #fff8e0 30%, #fff 50%, #fff8e0 70%, transparent);
+  box-shadow: 0 0 10px 2px rgba(255, 230, 160, 0.85);
+  transform: rotate(-17deg) scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  animation: fx-slash 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) 0.22s forwards;
+}
+
+.fx-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 10px;
+  margin: -5px 0 0 -2px;
+  z-index: 3;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff6d0, #c9a227);
+  box-shadow: 0 0 6px #e0c35a;
+  opacity: 0;
+  animation: fx-spark 0.55s cubic-bezier(0.1, 0.7, 0.3, 1) calc(0.25s + var(--delay)) forwards;
 }
 
 @keyframes piece-slide {
@@ -148,9 +223,60 @@
   }
 }
 
-@keyframes piece-ghost {
-  0%, 70% { opacity: 1; transform: scale(1); filter: brightness(1); }
-  100% { opacity: 0; transform: scale(0.6) rotate(-12deg); filter: brightness(2.2); }
+@keyframes piece-strike {
+  0% {
+    transform: translate(calc(var(--dx) * 12.5cqw), calc(var(--dy) * 12.5cqw)) scale(1.12);
+    filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.5));
+  }
+  55% {
+    transform: translate(0, 0) scale(1.22) rotate(-6deg);
+    filter: drop-shadow(0 0 10px rgba(255, 220, 140, 0.9)) brightness(1.3);
+  }
+  75% {
+    transform: translate(0, 0) scale(0.94) rotate(2deg);
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    filter: none;
+  }
+}
+
+@keyframes half-top {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; filter: brightness(2.2); }
+  20% { filter: brightness(1); }
+  100% { transform: translate(55%, -45%) rotate(40deg); opacity: 0; }
+}
+
+@keyframes half-bottom {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; filter: brightness(2.2); }
+  20% { filter: brightness(1); }
+  100% { transform: translate(-20%, 60%) rotate(-18deg); opacity: 0; }
+}
+
+@keyframes fx-flash {
+  0% { opacity: 0; transform: scale(0.4); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+
+@keyframes fx-ring {
+  0% { opacity: 1; transform: scale(0.3); }
+  100% { opacity: 0; transform: scale(3.2); }
+}
+
+@keyframes fx-slash {
+  0% { opacity: 1; transform: rotate(-17deg) scaleX(0); }
+  45% { opacity: 1; transform: rotate(-17deg) scaleX(1); }
+  100% { opacity: 0; transform: rotate(-17deg) scaleX(1) scaleY(0.3); }
+}
+
+@keyframes fx-spark {
+  0% { opacity: 1; transform: rotate(var(--angle)) translateY(0) scale(1); }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(calc(var(--dist) * -12.5cqw)) scale(0.3);
+  }
 }
 
 @keyframes dot-in {
@@ -295,7 +421,7 @@
 @media (prefers-reduced-motion: reduce) {
   .piece,
   .piece-slide,
-  .piece-ghost,
+  .piece-strike,
   .dot,
   .square.capture-target::after,
   .square.in-check::before,
@@ -305,7 +431,7 @@
     transition: none !important;
   }
 
-  .piece-ghost {
+  .capture-fx {
     display: none;
   }
 }

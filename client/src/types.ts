@@ -16,13 +16,3 @@ export interface RoomState {
   } | null;
   inCheck: boolean;
 }
-
-export interface CaptureEvent {
-  id: string;
-  attacker: string;
-  victim: string;
-  attackerColor: Color;
-  victimColor: Color;
-  square: string;
-  san: string;
-}

@@ -6,7 +6,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 
 - Full chess rules via [chess.js](https://github.com/jhlywa/chess.js) (castling, en passant, promotion, check/mate, draws)
 - Create or join rooms with a 6-character code
-- Capture animations: swords, clash sparks, dust, and fallen pieces
+- On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync
 
 ## Run locally

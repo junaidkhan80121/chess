@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Chess, type Square } from "chess.js";
 import { ChessPiece } from "./pieces";
 import type { Color, RoomState } from "./types";
@@ -9,16 +9,22 @@ interface Props {
   myColor: Color | null;
   isSpectator: boolean;
   onMove: (from: string, to: string, promotion?: string) => Promise<{ ok: boolean }>;
-  animating: boolean;
 }
 
 type PieceType = "k" | "q" | "r" | "b" | "n" | "p";
+
+const SPARKS = Array.from({ length: 12 }, (_, i) => ({
+  angle: i * 30 + ((i * 17) % 13),
+  dist: 0.45 + ((i * 7) % 5) * 0.09,
+  delay: ((i * 5) % 4) * 0.02,
+}));
 
 function squareColor(file: number, rank: number): "light" | "dark" {
   return (file + rank) % 2 === 0 ? "dark" : "light";
 }
 
-export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: Props) {
+export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
+  const boardRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{
     from: string;
@@ -42,7 +48,6 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
 
   const canInteract =
     !isSpectator &&
-    !animating &&
     !moving &&
     state.status === "playing" &&
     myColor === state.turn;
@@ -148,6 +153,24 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
     };
   }, [shouldSlide, lastMove, lastTo, boardMap]);
 
+  const isCaptureFx = shouldSlide && !!lastMove?.captured;
+
+  useEffect(() => {
+    if (!isCaptureFx || !boardRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    boardRef.current.animate(
+      [
+        { transform: "translate(0, 0)" },
+        { transform: "translate(-5px, 3px)" },
+        { transform: "translate(4px, -3px)" },
+        { transform: "translate(-3px, 1px)" },
+        { transform: "translate(2px, -1px)" },
+        { transform: "translate(0, 0)" },
+      ],
+      { duration: 320, delay: 240, easing: "ease-out" }
+    );
+  }, [isCaptureFx, moveKey]);
+
   const checkedKingSquare = useMemo(() => {
     if (!state.inCheck) return null;
     for (const [sq, p] of boardMap) {
@@ -158,7 +181,12 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
 
   return (
     <div className="board-wrap">
-      <div className={`board ${orientation === "b" ? "flipped" : ""}`} role="grid" aria-label="Chess board">
+      <div
+        ref={boardRef}
+        className={`board ${orientation === "b" ? "flipped" : ""}`}
+        role="grid"
+        aria-label="Chess board"
+      >
         {ranks.map((rank, ri) =>
           files.map((file, fi) => {
             const sq = `${file}${rank}`;
@@ -195,15 +223,44 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
                 {fi === 0 && <span className="coord rank">{rank}</span>}
                 {ri === 7 && <span className="coord file">{file}</span>}
                 {isTarget && !piece && <span className="dot" />}
-                {ghost && sq === lastTo && (
-                  <span key={`ghost-${moveKey}`} className="piece piece-ghost" aria-hidden>
-                    <ChessPiece type={ghost.type} color={ghost.color} />
+                {isCaptureFx && sq === lastTo && (
+                  <span key={`fx-${moveKey}`} className="capture-fx" aria-hidden>
+                    {ghost && (
+                      <>
+                        <span className="victim-half victim-top">
+                          <ChessPiece type={ghost.type} color={ghost.color} />
+                        </span>
+                        <span className="victim-half victim-bottom">
+                          <ChessPiece type={ghost.type} color={ghost.color} />
+                        </span>
+                      </>
+                    )}
+                    <span className="fx-flash" />
+                    <span className="fx-ring" />
+                    <span className="fx-slash" />
+                    {SPARKS.map((s, i) => (
+                      <span
+                        key={i}
+                        className="fx-spark"
+                        style={
+                          {
+                            "--angle": `${s.angle}deg`,
+                            "--dist": s.dist,
+                            "--delay": `${s.delay}s`,
+                          } as CSSProperties
+                        }
+                      />
+                    ))}
                   </span>
                 )}
                 {piece && (
                   <span
                     key={slide ? `slide-${moveKey}` : "static"}
-                    className={slide ? "piece piece-slide" : "piece"}
+                    className={
+                      slide
+                        ? `piece ${isCaptureFx && sq === lastTo ? "piece-strike" : "piece-slide"}`
+                        : "piece"
+                    }
                     style={
                       slide
                         ? ({ "--dx": slide.dx, "--dy": slide.dy } as CSSProperties)
