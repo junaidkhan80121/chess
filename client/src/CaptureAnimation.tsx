@@ -111,11 +111,29 @@ function Sword({ side, color }: { side: "left" | "right"; color: Color }) {
   );
 }
 
+const PIECE_NAMES = {
+  k: "King",
+  q: "Queen",
+  r: "Rook",
+  b: "Bishop",
+  n: "Knight",
+  p: "Pawn",
+} as const;
+
+const DURATION_MS = 2150;
+
 export function CaptureAnimation({ event, onDone }: Props) {
   useEffect(() => {
     if (!event) return;
-    const t = window.setTimeout(onDone, 2200);
-    return () => window.clearTimeout(t);
+    const t = window.setTimeout(onDone, DURATION_MS);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onDone();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [event, onDone]);
 
   if (!event) return null;
@@ -124,8 +142,15 @@ export function CaptureAnimation({ event, onDone }: Props) {
   const victimType = PIECE_MAP[event.victim as keyof typeof PIECE_MAP] || "p";
 
   return (
-    <div className="capture-overlay" role="dialog" aria-label="Capture animation">
+    <div
+      key={event.id}
+      className="capture-overlay"
+      role="dialog"
+      aria-label="Capture animation"
+      onClick={onDone}
+    >
       <div className="capture-vignette" />
+      <div className="capture-impact-flash" />
       <div className="capture-stage">
         <p className="capture-banner">CAPTURED</p>
         <p className="capture-san">{event.san}</p>
@@ -139,6 +164,8 @@ export function CaptureAnimation({ event, onDone }: Props) {
 
           <div className="clash-center">
             <div className="clash-burst" />
+            <span className="shockwave" />
+            <span className="shockwave shockwave-late" />
             <Sparks />
             <Dust />
             <span className="clash-flash" />
@@ -146,12 +173,23 @@ export function CaptureAnimation({ event, onDone }: Props) {
 
           <div className="combatant victim">
             <div className="piece-glow victim-glow" />
-            <ChessPiece type={victimType} color={event.victimColor} className="combat-piece" />
+            <div className="victim-body">
+              <div className="victim-half victim-top">
+                <ChessPiece type={victimType} color={event.victimColor} className="combat-piece" />
+              </div>
+              <div className="victim-half victim-bottom">
+                <ChessPiece type={victimType} color={event.victimColor} className="combat-piece" />
+              </div>
+              <span className="slash-streak" />
+            </div>
             <Sword side="right" color={event.victimColor} />
           </div>
         </div>
 
-        <p className="capture-sub">Struck from the board</p>
+        <p className="capture-sub">
+          {PIECE_NAMES[attackerType]} strikes down the {PIECE_NAMES[victimType]}
+        </p>
+        <p className="capture-skip">Click to skip</p>
       </div>
     </div>
   );

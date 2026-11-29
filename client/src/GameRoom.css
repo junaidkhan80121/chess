@@ -114,11 +114,33 @@
   border-radius: 8px;
   position: relative;
   overflow: hidden;
+  transition:
+    border-color 0.35s ease,
+    box-shadow 0.35s ease,
+    background 0.35s ease,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .player-card.active {
   border-color: rgba(201, 162, 39, 0.55);
-  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.2);
+  background: rgba(36, 28, 20, 0.85);
+  box-shadow:
+    0 0 0 1px rgba(201, 162, 39, 0.2),
+    0 8px 28px rgba(201, 162, 39, 0.12);
+  transform: translateY(-2px);
+}
+
+.player-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(201, 162, 39, 0.14) 50%, transparent 70%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.player-card.active::after {
+  animation: card-sheen 0.9s ease-out;
 }
 
 .player-color {
@@ -154,7 +176,11 @@
   bottom: 0;
   width: 3px;
   background: var(--gold);
-  animation: pulse-bar 1.4s ease-in-out infinite;
+  box-shadow: 0 0 10px rgba(201, 162, 39, 0.7);
+  transform-origin: center;
+  animation:
+    bar-in 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    pulse-bar 1.4s ease-in-out 0.35s infinite;
 }
 
 .game-footer {
@@ -173,6 +199,14 @@
   font-family: var(--font-display);
   font-size: 1.35rem;
   color: var(--cream);
+  animation: status-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.status-main.check {
+  color: #f0a890;
+  animation:
+    status-in 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    status-shake 0.4s ease-in-out 0.1s;
 }
 
 .status-sub {
@@ -205,11 +239,66 @@
   font-size: 0.85rem;
   color: var(--gold);
   letter-spacing: 0.04em;
+  animation: status-in 0.3s ease-out;
+}
+
+.room-chip button,
+.leave-btn,
+.ghost-btn {
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.room-chip button:hover,
+.ghost-btn:hover {
+  background: rgba(201, 162, 39, 0.22);
+}
+
+.room-chip button:active,
+.leave-btn:active,
+.ghost-btn:active {
+  transform: scale(0.95);
 }
 
 @keyframes pulse-bar {
   0%, 100% { opacity: 0.4; }
   50% { opacity: 1; }
+}
+
+@keyframes bar-in {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes card-sheen {
+  to { transform: translateX(100%); }
+}
+
+@keyframes status-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes status-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-card,
+  .player-card::after,
+  .turn-pulse,
+  .status-main,
+  .last-san {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .player-card.active {
+    transform: none;
+  }
 }
 
 @media (min-width: 900px) {

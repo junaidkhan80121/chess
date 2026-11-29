@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { Chess, type Square } from "chess.js";
 import { ChessPiece } from "./pieces";
 import type { Color, RoomState } from "./types";
@@ -111,8 +111,50 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
     }
   }
 
-  const lastFrom = state.lastMove?.from;
-  const lastTo = state.lastMove?.to;
+  const lastMove = state.lastMove;
+  const lastFrom = lastMove?.from;
+  const lastTo = lastMove?.to;
+  const moveKey = lastMove ? `${lastMove.from}${lastMove.to}${lastMove.san}${state.fen}` : null;
+  const [initialMoveKey] = useState(moveKey);
+  const shouldSlide = !!moveKey && moveKey !== initialMoveKey;
+
+  const slides = new Map<string, { dx: number; dy: number }>();
+  if (shouldSlide && lastMove) {
+    const pos = (sq: string) => ({
+      col: files.indexOf(sq[0]),
+      row: ranks.indexOf(Number(sq[1])),
+    });
+    const addSlide = (from: string, to: string) => {
+      const a = pos(from);
+      const b = pos(to);
+      slides.set(to, { dx: a.col - b.col, dy: a.row - b.row });
+    };
+    addSlide(lastMove.from, lastMove.to);
+    const rank = lastMove.to[1];
+    if (lastMove.san.startsWith("O-O-O")) addSlide(`a${rank}`, `d${rank}`);
+    else if (lastMove.san.startsWith("O-O")) addSlide(`h${rank}`, `f${rank}`);
+  }
+
+  const ghost = useMemo(() => {
+    if (!shouldSlide || !lastMove?.captured || !lastTo) return null;
+    const attacker = boardMap.get(lastTo);
+    if (!attacker) return null;
+    const promoRank = attacker.color === "w" ? "6" : "3";
+    // En passant removes a pawn from another square; we can't tell it apart here.
+    if (attacker.type === "p" && lastMove.captured === "p" && lastTo[1] === promoRank) return null;
+    return {
+      type: lastMove.captured as PieceType,
+      color: (attacker.color === "w" ? "b" : "w") as Color,
+    };
+  }, [shouldSlide, lastMove, lastTo, boardMap]);
+
+  const checkedKingSquare = useMemo(() => {
+    if (!state.inCheck) return null;
+    for (const [sq, p] of boardMap) {
+      if (p.type === "k" && p.color === state.turn) return sq;
+    }
+    return null;
+  }, [state.inCheck, state.turn, boardMap]);
 
   return (
     <div className="board-wrap">
@@ -126,6 +168,8 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
             const isTarget = legalTargets.has(sq);
             const isLast = sq === lastFrom || sq === lastTo;
             const isCaptureTarget = isTarget && !!piece;
+            const slide = piece ? slides.get(sq) : undefined;
+            const isMovable = canInteract && piece?.color === myColor;
 
             return (
               <button
@@ -138,6 +182,9 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
                   isLast && "last-move",
                   isTarget && "legal",
                   isCaptureTarget && "capture-target",
+                  isMovable && "movable",
+                  slide && "slide-dest",
+                  checkedKingSquare === sq && "in-check",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -148,14 +195,20 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, animating }: P
                 {fi === 0 && <span className="coord rank">{rank}</span>}
                 {ri === 7 && <span className="coord file">{file}</span>}
                 {isTarget && !piece && <span className="dot" />}
+                {ghost && sq === lastTo && (
+                  <span key={`ghost-${moveKey}`} className="piece piece-ghost" aria-hidden>
+                    <ChessPiece type={ghost.type} color={ghost.color} />
+                  </span>
+                )}
                 {piece && (
                   <span
-                    className={[
-                      "piece",
-                      lastTo === sq && state.lastMove && "piece-land",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
+                    key={slide ? `slide-${moveKey}` : "static"}
+                    className={slide ? "piece piece-slide" : "piece"}
+                    style={
+                      slide
+                        ? ({ "--dx": slide.dx, "--dy": slide.dy } as CSSProperties)
+                        : undefined
+                    }
                   >
                     <ChessPiece type={piece.type} color={piece.color} />
                   </span>

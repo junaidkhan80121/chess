@@ -27,8 +27,12 @@ export function GameRoom({
   onLeave,
 }: Props) {
   const [capture, setCapture] = useState<CaptureEvent | null>(null);
+  const [captureQueued, setCaptureQueued] = useState(false);
   const [copied, setCopied] = useState(false);
   const lastSanRef = useRef<string | null>(null);
+  const captureTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(captureTimerRef.current), []);
 
   useEffect(() => {
     const move = state.lastMove;
@@ -44,7 +48,7 @@ export function GameRoom({
     const landed = after.get(move.to as Square);
     const attacker = landed?.type || "p";
 
-    setCapture({
+    const event: CaptureEvent = {
       id: `${Date.now()}`,
       attacker,
       victim: move.captured,
@@ -52,7 +56,15 @@ export function GameRoom({
       victimColor,
       square: move.to,
       san: move.san,
-    });
+    };
+
+    // Let the board's slide animation land before the overlay covers it.
+    window.clearTimeout(captureTimerRef.current);
+    setCaptureQueued(true);
+    captureTimerRef.current = window.setTimeout(() => {
+      setCaptureQueued(false);
+      setCapture(event);
+    }, 340);
   }, [state.lastMove, state.fen, state.turn]);
 
   const clearCapture = useCallback(() => setCapture(null), []);
@@ -112,7 +124,7 @@ export function GameRoom({
             myColor={myColor}
             isSpectator={isSpectator}
             onMove={onMove}
-            animating={!!capture}
+            animating={!!capture || captureQueued}
           />
         </main>
 
@@ -128,7 +140,9 @@ export function GameRoom({
 
       <footer className="game-footer">
         <div className="status-block">
-          <p className="status-main">{statusText}</p>
+          <p key={statusText} className={`status-main ${state.inCheck ? "check" : ""}`}>
+            {statusText}
+          </p>
           <p className="status-sub">{youLabel}</p>
           {error && <p className="status-error">{error}</p>}
         </div>
@@ -145,7 +159,9 @@ export function GameRoom({
             </button>
           )}
           {state.lastMove && (
-            <span className="last-san">Last: {state.lastMove.san}</span>
+            <span key={state.lastMove.san + state.fen} className="last-san">
+              Last: {state.lastMove.san}
+            </span>
           )}
         </div>
       </footer>
