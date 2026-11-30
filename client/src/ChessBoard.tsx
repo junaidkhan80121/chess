@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { Chess, type Square } from "chess.js";
-import { ChessPiece } from "./pieces";
+import { ChessPiece, pieceLabel } from "./pieces";
 import type { Color, RoomState } from "./types";
 import "./ChessBoard.css";
 
@@ -31,14 +31,16 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
     to: string;
   } | null>(null);
   const [moving, setMoving] = useState(false);
+  const [dragOver, setDragOver] = useState<string | null>(null);
 
   const chess = useMemo(() => new Chess(state.fen), [state.fen]);
   const orientation: Color = myColor || "w";
 
   const ranks = orientation === "w" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
-  const files = orientation === "w"
-    ? ["a", "b", "c", "d", "e", "f", "g", "h"]
-    : ["h", "g", "f", "e", "d", "c", "b", "a"];
+  const files =
+    orientation === "w"
+      ? ["a", "b", "c", "d", "e", "f", "g", "h"]
+      : ["h", "g", "f", "e", "d", "c", "b", "a"];
 
   const legalTargets = useMemo(() => {
     if (!selected) return new Set<string>();
@@ -50,6 +52,7 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
     !isSpectator &&
     !moving &&
     state.status === "playing" &&
+    !state.paused &&
     myColor === state.turn;
 
   const boardMap = useMemo(() => {
@@ -67,12 +70,29 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
   async function attemptMove(from: string, to: string, promotion?: string) {
     setMoving(true);
     setSelected(null);
+    setDragOver(null);
     try {
       await onMove(from, to, promotion);
     } finally {
       setMoving(false);
       setPendingPromotion(null);
     }
+  }
+
+  function tryMoveOrPromo(from: string, to: string) {
+    const movingPiece = boardMap.get(from);
+    const isPromo =
+      movingPiece?.type === "p" &&
+      ((movingPiece.color === "w" && to[1] === "8") ||
+        (movingPiece.color === "b" && to[1] === "1"));
+
+    if (isPromo) {
+      setSelected(from);
+      setPendingPromotion({ from, to });
+      return;
+    }
+
+    void attemptMove(from, to);
   }
 
   function handleSquareClick(sq: string) {
@@ -87,18 +107,7 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
       }
 
       if (legalTargets.has(sq)) {
-        const movingPiece = boardMap.get(selected);
-        const isPromo =
-          movingPiece?.type === "p" &&
-          ((movingPiece.color === "w" && sq[1] === "8") ||
-            (movingPiece.color === "b" && sq[1] === "1"));
-
-        if (isPromo) {
-          setPendingPromotion({ from: selected, to: sq });
-          return;
-        }
-
-        void attemptMove(selected, sq);
+        tryMoveOrPromo(selected, sq);
         return;
       }
 
@@ -114,6 +123,38 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
     if (piece && piece.color === myColor) {
       setSelected(sq);
     }
+  }
+
+  function onPieceDragStart(e: DragEvent, sq: string) {
+    if (!canInteract || pendingPromotion) {
+      e.preventDefault();
+      return;
+    }
+    const piece = boardMap.get(sq);
+    if (!piece || piece.color !== myColor) {
+      e.preventDefault();
+      return;
+    }
+    setSelected(sq);
+    e.dataTransfer.setData("text/plain", sq);
+    e.dataTransfer.effectAllowed = "move";
+  }
+
+  function onSquareDragOver(e: DragEvent, sq: string) {
+    if (!selected || !legalTargets.has(sq)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDragOver(sq);
+  }
+
+  function onSquareDrop(e: DragEvent, sq: string) {
+    e.preventDefault();
+    const from = e.dataTransfer.getData("text/plain") || selected;
+    setDragOver(null);
+    if (!from || !canInteract) return;
+    const moves = chess.moves({ square: from as Square, verbose: true });
+    if (!moves.some((m) => m.to === sq)) return;
+    tryMoveOrPromo(from, sq);
   }
 
   const lastMove = state.lastMove;
@@ -140,20 +181,27 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
     else if (lastMove.san.startsWith("O-O")) addSlide(`h${rank}`, `f${rank}`);
   }
 
+  const isEnPassant = !!(lastMove?.flags?.includes("e") || lastMove?.capturedSquare);
+  const ghostSquare = isEnPassant
+    ? lastMove?.capturedSquare || null
+    : lastMove?.captured
+      ? lastTo
+      : null;
+
   const ghost = useMemo(() => {
-    if (!shouldSlide || !lastMove?.captured || !lastTo) return null;
-    const attacker = boardMap.get(lastTo);
-    if (!attacker) return null;
-    const promoRank = attacker.color === "w" ? "6" : "3";
-    // En passant removes a pawn from another square; we can't tell it apart here.
-    if (attacker.type === "p" && lastMove.captured === "p" && lastTo[1] === promoRank) return null;
+    if (!shouldSlide || !lastMove?.captured || !ghostSquare) return null;
+    const attacker = lastTo ? boardMap.get(lastTo) : null;
+    if (!attacker && !isEnPassant) return null;
+    const attackerColor = attacker?.color ?? (state.turn === "w" ? "b" : "w");
     return {
+      square: ghostSquare,
       type: lastMove.captured as PieceType,
-      color: (attacker.color === "w" ? "b" : "w") as Color,
+      color: (attackerColor === "w" ? "b" : "w") as Color,
     };
-  }, [shouldSlide, lastMove, lastTo, boardMap]);
+  }, [shouldSlide, lastMove, ghostSquare, lastTo, boardMap, isEnPassant, state.turn]);
 
   const isCaptureFx = shouldSlide && !!lastMove?.captured;
+  const fxSquare = lastTo;
 
   useEffect(() => {
     if (!isCaptureFx || !boardRef.current) return;
@@ -179,6 +227,16 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
     return null;
   }, [state.inCheck, state.turn, boardMap]);
 
+  function ariaForSquare(sq: string): string {
+    const piece = boardMap.get(sq);
+    const parts = [sq];
+    if (piece) parts.push(pieceLabel(piece.type, piece.color));
+    if (selected === sq) parts.push("selected");
+    if (legalTargets.has(sq)) parts.push(piece ? "capture" : "legal move");
+    if (checkedKingSquare === sq) parts.push("in check");
+    return parts.join(", ");
+  }
+
   return (
     <div className="board-wrap">
       <div
@@ -198,6 +256,8 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
             const isCaptureTarget = isTarget && !!piece;
             const slide = piece ? slides.get(sq) : undefined;
             const isMovable = canInteract && piece?.color === myColor;
+            const showGhost = ghost && ghost.square === sq;
+            const showFx = isCaptureFx && (sq === fxSquare || (isEnPassant && sq === ghost?.square));
 
             return (
               <button
@@ -213,19 +273,23 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
                   isMovable && "movable",
                   slide && "slide-dest",
                   checkedKingSquare === sq && "in-check",
+                  dragOver === sq && "drag-over",
                 ]
                   .filter(Boolean)
                   .join(" ")}
                 onClick={() => handleSquareClick(sq)}
+                onDragOver={(e) => onSquareDragOver(e, sq)}
+                onDragLeave={() => setDragOver((cur) => (cur === sq ? null : cur))}
+                onDrop={(e) => onSquareDrop(e, sq)}
                 disabled={!canInteract && !isSpectator}
-                aria-label={sq}
+                aria-label={ariaForSquare(sq)}
               >
                 {fi === 0 && <span className="coord rank">{rank}</span>}
                 {ri === 7 && <span className="coord file">{file}</span>}
                 {isTarget && !piece && <span className="dot" />}
-                {isCaptureFx && sq === lastTo && (
+                {showFx && sq === fxSquare && (
                   <span key={`fx-${moveKey}`} className="capture-fx" aria-hidden>
-                    {ghost && (
+                    {showGhost && !isEnPassant && ghost && (
                       <>
                         <span className="victim-half victim-top">
                           <ChessPiece type={ghost.type} color={ghost.color} />
@@ -253,6 +317,17 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
                     ))}
                   </span>
                 )}
+                {isEnPassant && showGhost && ghost && (
+                  <span key={`ep-${moveKey}`} className="capture-fx ep-ghost" aria-hidden>
+                    <span className="victim-half victim-top">
+                      <ChessPiece type={ghost.type} color={ghost.color} />
+                    </span>
+                    <span className="victim-half victim-bottom">
+                      <ChessPiece type={ghost.type} color={ghost.color} />
+                    </span>
+                    <span className="fx-flash" />
+                  </span>
+                )}
                 {piece && (
                   <span
                     key={slide ? `slide-${moveKey}` : "static"}
@@ -266,6 +341,9 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
                         ? ({ "--dx": slide.dx, "--dy": slide.dy } as CSSProperties)
                         : undefined
                     }
+                    draggable={!!isMovable}
+                    onDragStart={(e) => onPieceDragStart(e, sq)}
+                    onDragEnd={() => setDragOver(null)}
                   >
                     <ChessPiece type={piece.type} color={piece.color} />
                   </span>
@@ -285,9 +363,7 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
                 key={p}
                 type="button"
                 className="promo-btn"
-                onClick={() =>
-                  void attemptMove(pendingPromotion.from, pendingPromotion.to, p)
-                }
+                onClick={() => void attemptMove(pendingPromotion.from, pendingPromotion.to, p)}
               >
                 <ChessPiece type={p} color={myColor || "w"} />
               </button>

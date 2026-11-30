@@ -1,8 +1,15 @@
+import { useCallback, useState } from "react";
 import { Lobby } from "./Lobby";
 import { GameRoom } from "./GameRoom";
 import { useGameSocket } from "./useGameSocket";
 
+function readInviteCode(): string | undefined {
+  const code = new URLSearchParams(window.location.search).get("code");
+  return code ? code.trim().toUpperCase() : undefined;
+}
+
 export default function App() {
+  const [inviteCode, setInviteCode] = useState<string | undefined>(readInviteCode);
   const {
     connected,
     roomState,
@@ -13,9 +20,16 @@ export default function App() {
     joinRoom,
     makeMove,
     resign,
-    resetGame,
+    offerDraw,
+    declineDraw,
+    requestRematch,
     leaveRoom,
   } = useGameSocket();
+
+  const handleLeave = useCallback(() => {
+    leaveRoom();
+    setInviteCode(undefined);
+  }, [leaveRoom]);
 
   if (!roomState) {
     return (
@@ -24,6 +38,7 @@ export default function App() {
         error={error}
         onCreate={createRoom}
         onJoin={joinRoom}
+        initialCode={inviteCode}
       />
     );
   }
@@ -33,11 +48,14 @@ export default function App() {
       state={roomState}
       myColor={myColor}
       isSpectator={isSpectator}
+      connected={connected}
       error={error}
       onMove={makeMove}
       onResign={resign}
-      onReset={resetGame}
-      onLeave={leaveRoom}
+      onOfferDraw={offerDraw}
+      onDeclineDraw={declineDraw}
+      onRematch={requestRematch}
+      onLeave={handleLeave}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import "./Lobby.css";
 
 interface Props {
@@ -6,13 +6,32 @@ interface Props {
   error: string | null;
   onCreate: (name: string) => Promise<unknown>;
   onJoin: (roomId: string, name: string) => Promise<unknown>;
+  initialCode?: string;
 }
 
-export function Lobby({ connected, error, onCreate, onJoin }: Props) {
+export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props) {
   const [name, setName] = useState(() => localStorage.getItem("blade-chess-name") || "");
-  const [roomCode, setRoomCode] = useState("");
+  const [roomCode, setRoomCode] = useState(initialCode || "");
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"create" | "join">("create");
+  const [mode, setMode] = useState<"create" | "join">(initialCode ? "join" : "create");
+  const [autoTried, setAutoTried] = useState(false);
+
+  useEffect(() => {
+    if (initialCode) {
+      setRoomCode(initialCode);
+      setMode("join");
+    }
+  }, [initialCode]);
+
+  // Auto-join when arriving via share link and we already have a saved name
+  useEffect(() => {
+    if (!initialCode || !connected || autoTried || busy) return;
+    const saved = localStorage.getItem("blade-chess-name");
+    if (!saved) return;
+    setAutoTried(true);
+    setBusy(true);
+    void onJoin(initialCode, saved).finally(() => setBusy(false));
+  }, [initialCode, connected, autoTried, busy, onJoin]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -95,11 +114,17 @@ export function Lobby({ connected, error, onCreate, onJoin }: Props) {
         {error && <p className="lobby-error">{error}</p>}
 
         <button className="lobby-cta" type="submit" disabled={busy || !connected}>
-          {!connected ? "Connecting…" : busy ? "Please wait…" : mode === "create" ? "Open the arena" : "Enter the arena"}
+          {!connected
+            ? "Connecting…"
+            : busy
+              ? "Please wait…"
+              : mode === "create"
+                ? "Open the arena"
+                : "Enter the arena"}
         </button>
 
         <p className="lobby-hint">
-          Share the 6-character room code with your opponent. Full FIDE rules —
+          Share the room link or 6-character code with your opponent. Full FIDE rules —
           check, castling, en passant, promotion.
         </p>
       </form>

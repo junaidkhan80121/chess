@@ -18,9 +18,42 @@
 
 .game-header,
 .game-layout,
-.game-footer {
+.game-footer,
+.banner {
   position: relative;
   z-index: 1;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0 auto 0.65rem;
+  padding: 0.55rem 0.9rem;
+  width: min(100%, 560px);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  animation: status-in 0.3s ease-out;
+}
+
+.banner.pause {
+  background: rgba(120, 80, 30, 0.35);
+  border: 1px solid rgba(201, 162, 39, 0.4);
+  color: var(--cream);
+}
+
+.banner.draw {
+  background: rgba(40, 70, 90, 0.45);
+  border: 1px solid rgba(120, 170, 200, 0.4);
+  color: var(--cream);
+}
+
+.banner-actions {
+  display: flex;
+  gap: 0.4rem;
 }
 
 .game-header {
@@ -158,15 +191,88 @@
   flex: 1;
 }
 
-.you-badge {
+.you-badge,
+.offline-badge {
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #1a1510;
-  background: var(--gold);
   padding: 0.2rem 0.45rem;
   border-radius: 4px;
+}
+
+.you-badge {
+  color: #1a1510;
+  background: var(--gold);
+}
+
+.offline-badge {
+  color: #f0c8b0;
+  background: rgba(140, 50, 30, 0.55);
+  border: 1px solid rgba(200, 90, 60, 0.4);
+}
+
+.player-card.offline {
+  opacity: 0.72;
+  border-color: rgba(180, 90, 50, 0.35);
+}
+
+.move-list {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  background: rgba(26, 21, 16, 0.65);
+  border: 1px solid rgba(201, 162, 39, 0.12);
+  border-radius: 8px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.move-list-title {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream-muted);
+}
+
+.move-list-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--cream-muted);
+  opacity: 0.7;
+}
+
+.move-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: 2rem 1fr 1fr;
+  gap: 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--cream);
+}
+
+.move-num {
+  color: var(--cream-muted);
+}
+
+.move-san {
+  letter-spacing: 0.02em;
+}
+
+.ghost-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .turn-pulse {
@@ -234,14 +340,6 @@
   background: rgba(140, 40, 30, 0.15);
 }
 
-.last-san {
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-  color: var(--gold);
-  letter-spacing: 0.04em;
-  animation: status-in 0.3s ease-out;
-}
-
 .room-chip button,
 .leave-btn,
 .ghost-btn {
@@ -291,7 +389,7 @@
   .player-card::after,
   .turn-pulse,
   .status-main,
-  .last-san {
+  .banner {
     animation: none !important;
     transition: none !important;
   }
@@ -340,5 +438,13 @@
     align-items: flex-start;
     min-height: 100px;
     justify-content: center;
+  }
+
+  .move-list {
+    max-height: min(40vh, 320px);
+  }
+
+  .banner {
+    width: min(100%, 1100px);
   }
 }
