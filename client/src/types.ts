@@ -15,14 +15,8 @@ export interface RoomState {
     promotion?: string;
   } | null;
   inCheck: boolean;
-}
-
-export interface CaptureEvent {
-  id: string;
-  attacker: string;
-  victim: string;
-  attackerColor: Color;
-  victimColor: Color;
-  square: string;
-  san: string;
+  timeControlMin: number;
+  clocks: { w: number; b: number };
+  turnStartedAt: number | null;
+  serverNow: number;
 }

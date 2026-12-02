@@ -40,6 +40,13 @@
   letter-spacing: 0.04em;
 }
 
+.header-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .room-chip {
   display: inline-flex;
   align-items: center;
@@ -51,6 +58,10 @@
   font-family: var(--font-body);
   font-size: 0.85rem;
   color: var(--cream-muted);
+}
+
+.time-chip-badge strong {
+  letter-spacing: 0.04em;
 }
 
 .room-chip strong {
@@ -107,6 +118,7 @@
 .player-card {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
   padding: 0.65rem 0.9rem;
   background: rgba(26, 21, 16, 0.75);
@@ -121,6 +133,14 @@
   box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.2);
 }
 
+.player-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1;
+}
+
 .player-color {
   font-size: 0.7rem;
   font-weight: 600;
@@ -133,7 +153,47 @@
   font-family: var(--font-body);
   font-weight: 600;
   color: var(--cream);
-  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-clock {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  min-width: 4.5rem;
+  text-align: right;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  color: var(--cream);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(201, 162, 39, 0.15);
+}
+
+.player-clock.ticking {
+  border-color: rgba(201, 162, 39, 0.55);
+  color: var(--gold);
+  box-shadow: 0 0 12px rgba(201, 162, 39, 0.12);
+}
+
+.player-clock.low {
+  color: #f0a090;
+  border-color: rgba(180, 70, 50, 0.5);
+  animation: clock-pulse 1s ease-in-out infinite;
+}
+
+.player-clock.flat {
+  color: #e07060;
+  opacity: 0.85;
+  animation: none;
+}
+
+@keyframes clock-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
 }
 
 .you-badge {
@@ -248,8 +308,15 @@
 
   .player-card {
     flex-direction: column;
-    align-items: flex-start;
-    min-height: 100px;
+    align-items: stretch;
+    min-height: 110px;
     justify-content: center;
+    gap: 0.55rem;
+  }
+
+  .player-clock {
+    width: 100%;
+    text-align: center;
+    font-size: 1.35rem;
   }
 }

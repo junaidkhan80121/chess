@@ -182,6 +182,74 @@
   font-size: 0.9rem;
 }
 
+.time-field {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.time-field legend {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cream-muted);
+  padding: 0;
+  margin-bottom: 0.15rem;
+}
+
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+
+.time-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid rgba(201, 162, 39, 0.22);
+  background: rgba(10, 8, 6, 0.45);
+  color: var(--cream-muted);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.time-chip strong {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--cream);
+}
+
+.time-chip span {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.time-chip:hover {
+  border-color: rgba(201, 162, 39, 0.45);
+}
+
+.time-chip.active {
+  border-color: var(--gold);
+  background: rgba(201, 162, 39, 0.16);
+  color: var(--gold);
+}
+
+.time-chip.active strong {
+  color: var(--gold);
+}
+
 .lobby-hint {
   margin: 0.25rem 0 0;
   font-size: 0.8rem;

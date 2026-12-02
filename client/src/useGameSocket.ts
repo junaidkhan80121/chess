@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import type { Color, RoomState } from "./types";
+import type { TimeControlMin } from "./timeControls";
 
 /** Empty URL uses same origin (Vite proxies /socket.io → server in dev). */
 const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? "";
@@ -69,7 +70,7 @@ export function useGameSocket() {
     };
   }, [applyJoin]);
 
-  const createRoom = useCallback((playerName: string) => {
+  const createRoom = useCallback((playerName: string, timeControlMin: TimeControlMin = 10) => {
     return new Promise<JoinResult>((resolve) => {
       setError(null);
       pendingJoin.current = resolve;
@@ -79,7 +80,7 @@ export function useGameSocket() {
         applyJoin(fail);
         return;
       }
-      socket.emit("create-room", { playerName }, (res: JoinResult) => {
+      socket.emit("create-room", { playerName, timeControlMin }, (res: JoinResult) => {
         if (pendingJoin.current) applyJoin(res);
       });
       window.setTimeout(() => {

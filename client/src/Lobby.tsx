@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { TIME_CONTROLS, type TimeControlMin } from "./timeControls";
 import "./Lobby.css";
 
 interface Props {
   connected: boolean;
   error: string | null;
-  onCreate: (name: string) => Promise<unknown>;
+  onCreate: (name: string, timeControlMin: TimeControlMin) => Promise<unknown>;
   onJoin: (roomId: string, name: string) => Promise<unknown>;
 }
 
@@ -13,15 +14,20 @@ export function Lobby({ connected, error, onCreate, onJoin }: Props) {
   const [roomCode, setRoomCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"create" | "join">("create");
+  const [timeControlMin, setTimeControlMin] = useState<TimeControlMin>(() => {
+    const saved = Number(localStorage.getItem("blade-chess-time"));
+    return (TIME_CONTROLS.find((t) => t.min === saved)?.min ?? 10) as TimeControlMin;
+  });
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim() || "Player";
     localStorage.setItem("blade-chess-name", trimmed);
+    localStorage.setItem("blade-chess-time", String(timeControlMin));
     setBusy(true);
     try {
       if (mode === "create") {
-        await onCreate(trimmed);
+        await onCreate(trimmed, timeControlMin);
       } else {
         await onJoin(roomCode.trim().toUpperCase(), trimmed);
       }
@@ -36,11 +42,10 @@ export function Lobby({ connected, error, onCreate, onJoin }: Props) {
       <div className="lobby-grid" aria-hidden />
 
       <header className="lobby-hero">
-        <p className="lobby-eyebrow">Multiplayer · Real rules · Live combat</p>
+        <p className="lobby-eyebrow">Multiplayer · Clocks · Live combat</p>
         <h1 className="lobby-brand">Blade Chess</h1>
         <p className="lobby-tagline">
-          Challenge a rival across the board. Captures erupt into blade clashes —
-          every piece fights for the square.
+          Pick a time control, share a room code, and fight for every square.
         </p>
       </header>
 
@@ -77,6 +82,27 @@ export function Lobby({ connected, error, onCreate, onJoin }: Props) {
           />
         </label>
 
+        {mode === "create" && (
+          <fieldset className="time-field">
+            <legend>Time control</legend>
+            <div className="time-grid" role="radiogroup" aria-label="Time control">
+              {TIME_CONTROLS.map((opt) => (
+                <button
+                  key={opt.min}
+                  type="button"
+                  role="radio"
+                  aria-checked={timeControlMin === opt.min}
+                  className={`time-chip ${timeControlMin === opt.min ? "active" : ""}`}
+                  onClick={() => setTimeControlMin(opt.min)}
+                >
+                  <strong>{opt.label}</strong>
+                  <span>{opt.blurb}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         {mode === "join" && (
           <label className="field">
             <span>Room code</span>
@@ -95,12 +121,17 @@ export function Lobby({ connected, error, onCreate, onJoin }: Props) {
         {error && <p className="lobby-error">{error}</p>}
 
         <button className="lobby-cta" type="submit" disabled={busy || !connected}>
-          {!connected ? "Connecting…" : busy ? "Please wait…" : mode === "create" ? "Open the arena" : "Enter the arena"}
+          {!connected
+            ? "Connecting…"
+            : busy
+              ? "Please wait…"
+              : mode === "create"
+                ? `Open · ${TIME_CONTROLS.find((t) => t.min === timeControlMin)?.label}`
+                : "Enter the arena"}
         </button>
 
         <p className="lobby-hint">
-          Share the 6-character room code with your opponent. Full FIDE rules —
-          check, castling, en passant, promotion.
+          Creator picks the clock. Joiner inherits it. Flag falls when time hits zero.
         </p>
       </form>
     </div>

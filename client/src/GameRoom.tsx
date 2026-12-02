@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Chess, type Square } from "chess.js";
+import { useEffect, useState } from "react";
 import { ChessBoard } from "./ChessBoard";
-import { CaptureAnimation } from "./CaptureAnimation";
-import type { CaptureEvent, Color, RoomState } from "./types";
+import { formatClock, timeControlLabel } from "./timeControls";
+import type { Color, RoomState } from "./types";
 import "./GameRoom.css";
 
 interface Props {
@@ -16,6 +15,29 @@ interface Props {
   onLeave: () => void;
 }
 
+function useLiveClocks(state: RoomState): { w: number; b: number } {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (state.status !== "playing") return;
+    const id = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(id);
+  }, [state.status, state.turn, state.serverNow]);
+
+  const base = state.clocks ?? { w: 0, b: 0 };
+  if (state.status !== "playing" || state.serverNow == null) {
+    return base;
+  }
+
+  // Server snapshot clocks are remaining as of serverNow; tick the active side locally.
+  const sinceSnapshot = Math.max(0, now - state.serverNow);
+  const turn = state.turn;
+  return {
+    w: turn === "w" ? Math.max(0, base.w - sinceSnapshot) : base.w,
+    b: turn === "b" ? Math.max(0, base.b - sinceSnapshot) : base.b,
+  };
+}
+
 export function GameRoom({
   state,
   myColor,
@@ -26,36 +48,8 @@ export function GameRoom({
   onReset,
   onLeave,
 }: Props) {
-  const [capture, setCapture] = useState<CaptureEvent | null>(null);
   const [copied, setCopied] = useState(false);
-  const lastSanRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const move = state.lastMove;
-    if (!move?.captured || !move.san) return;
-    if (lastSanRef.current === move.san + move.from + move.to) return;
-    lastSanRef.current = move.san + move.from + move.to;
-
-    // Turn already flipped after the move on the server
-    const attackerColor = state.turn === "w" ? "b" : "w";
-    const victimColor: Color = attackerColor === "w" ? "b" : "w";
-
-    const after = new Chess(state.fen);
-    const landed = after.get(move.to as Square);
-    const attacker = landed?.type || "p";
-
-    setCapture({
-      id: `${Date.now()}`,
-      attacker,
-      victim: move.captured,
-      attackerColor: attackerColor as Color,
-      victimColor,
-      square: move.to,
-      san: move.san,
-    });
-  }, [state.lastMove, state.fen, state.turn]);
-
-  const clearCapture = useCallback(() => setCapture(null), []);
+  const clocks = useLiveClocks(state);
 
   async function copyCode() {
     try {
@@ -69,8 +63,13 @@ export function GameRoom({
 
   const white = state.players.find((p) => p.color === "w");
   const black = state.players.find((p) => p.color === "b");
-  const youLabel =
-    isSpectator ? "Spectating" : myColor === "w" ? "You play White" : myColor === "b" ? "You play Black" : "";
+  const youLabel = isSpectator
+    ? "Spectating"
+    : myColor === "w"
+      ? "You play White"
+      : myColor === "b"
+        ? "You play Black"
+        : "";
 
   let statusText = "";
   if (state.status === "waiting") statusText = "Waiting for opponent…";
@@ -78,18 +77,26 @@ export function GameRoom({
   else if (state.inCheck) statusText = `${state.turn === "w" ? "White" : "Black"} is in check`;
   else statusText = `${state.turn === "w" ? "White" : "Black"} to move`;
 
+  const tcLabel = timeControlLabel(state.timeControlMin ?? 10);
+
   return (
     <div className="game-room">
       <div className="game-bg" aria-hidden />
 
       <header className="game-header">
         <div className="brand-mini">Blade Chess</div>
-        <div className="room-chip">
-          <span>Room</span>
-          <strong>{state.roomId}</strong>
-          <button type="button" onClick={() => void copyCode()}>
-            {copied ? "Copied" : "Copy"}
-          </button>
+        <div className="header-chips">
+          <div className="room-chip time-chip-badge" title="Time control">
+            <span>Clock</span>
+            <strong>{tcLabel}</strong>
+          </div>
+          <div className="room-chip">
+            <span>Room</span>
+            <strong>{state.roomId}</strong>
+            <button type="button" onClick={() => void copyCode()}>
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
         </div>
         <button type="button" className="leave-btn" onClick={onLeave}>
           Leave
@@ -103,17 +110,13 @@ export function GameRoom({
             name={black?.name || "Waiting…"}
             active={state.status === "playing" && state.turn === "b"}
             you={myColor === "b"}
+            clockMs={clocks.b}
+            showClock={state.status !== "waiting"}
           />
         </aside>
 
         <main className="board-panel">
-          <ChessBoard
-            state={state}
-            myColor={myColor}
-            isSpectator={isSpectator}
-            onMove={onMove}
-            animating={!!capture}
-          />
+          <ChessBoard state={state} myColor={myColor} isSpectator={isSpectator} onMove={onMove} />
         </main>
 
         <aside className="side-panel bottom-panel">
@@ -122,6 +125,8 @@ export function GameRoom({
             name={white?.name || "Waiting…"}
             active={state.status === "playing" && state.turn === "w"}
             you={myColor === "w"}
+            clockMs={clocks.w}
+            showClock={state.status !== "waiting"}
           />
         </aside>
       </div>
@@ -144,13 +149,9 @@ export function GameRoom({
               Rematch
             </button>
           )}
-          {state.lastMove && (
-            <span className="last-san">Last: {state.lastMove.san}</span>
-          )}
+          {state.lastMove && <span className="last-san">Last: {state.lastMove.san}</span>}
         </div>
       </footer>
-
-      <CaptureAnimation event={capture} onDone={clearCapture} />
     </div>
   );
 }
@@ -160,17 +161,34 @@ function PlayerCard({
   name,
   active,
   you,
+  clockMs,
+  showClock,
 }: {
   label: string;
   name: string;
   active: boolean;
   you: boolean;
+  clockMs: number;
+  showClock: boolean;
 }) {
+  const low = clockMs > 0 && clockMs < 30_000;
+  const flat = clockMs <= 0;
+
   return (
     <div className={`player-card ${active ? "active" : ""} ${you ? "you" : ""}`}>
-      <span className="player-color">{label}</span>
-      <span className="player-name">{name}</span>
-      {you && <span className="you-badge">You</span>}
+      <div className="player-meta">
+        <span className="player-color">{label}</span>
+        <span className="player-name">{name}</span>
+        {you && <span className="you-badge">You</span>}
+      </div>
+      {showClock && (
+        <div
+          className={`player-clock ${active ? "ticking" : ""} ${low ? "low" : ""} ${flat ? "flat" : ""}`}
+          aria-label={`${label} clock`}
+        >
+          {formatClock(clockMs)}
+        </div>
+      )}
       {active && <span className="turn-pulse" aria-hidden />}
     </div>
   );

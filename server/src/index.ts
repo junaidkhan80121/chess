@@ -8,6 +8,10 @@ const PORT = Number(process.env.PORT) || 3001;
 
 type Color = "w" | "b";
 
+/** Allowed game lengths in minutes. */
+const TIME_OPTIONS_MIN = [1, 2, 5, 10, 30, 60] as const;
+type TimeControlMin = (typeof TIME_OPTIONS_MIN)[number];
+
 interface Player {
   id: string;
   name: string;
@@ -21,6 +25,9 @@ interface Room {
   spectators: string[];
   createdAt: number;
   endedResult: string | null;
+  timeControlMin: TimeControlMin;
+  clocks: { w: number; b: number };
+  turnStartedAt: number | null;
 }
 
 interface PublicRoomState {
@@ -38,6 +45,10 @@ interface PublicRoomState {
     promotion?: string;
   } | null;
   inCheck: boolean;
+  timeControlMin: number;
+  clocks: { w: number; b: number };
+  turnStartedAt: number | null;
+  serverNow: number;
 }
 
 const rooms = new Map<string, Room>();
@@ -50,6 +61,23 @@ function generateRoomCode(): string {
   }
   if (rooms.has(code)) return generateRoomCode();
   return code;
+}
+
+function parseTimeControl(raw: unknown): TimeControlMin {
+  const n = Number(raw);
+  if ((TIME_OPTIONS_MIN as readonly number[]).includes(n)) {
+    return n as TimeControlMin;
+  }
+  return 10;
+}
+
+function msFor(min: TimeControlMin): number {
+  return min * 60 * 1000;
+}
+
+function freshClocks(min: TimeControlMin): { w: number; b: number } {
+  const ms = msFor(min);
+  return { w: ms, b: ms };
 }
 
 function getGameStatus(room: Room): { status: "playing" | "ended"; result: string | null } {
@@ -66,10 +94,37 @@ function getGameStatus(room: Room): { status: "playing" | "ended"; result: strin
   return { status: "playing", result: null };
 }
 
+/** Apply elapsed time to the side to move. Returns true if that side flagged. */
+function applyClockTick(room: Room): boolean {
+  if (room.endedResult || room.players.length < 2 || room.turnStartedAt == null) return false;
+  const turn = room.chess.turn();
+  const elapsed = Date.now() - room.turnStartedAt;
+  room.clocks[turn] = Math.max(0, room.clocks[turn] - elapsed);
+  room.turnStartedAt = Date.now();
+  if (room.clocks[turn] <= 0) {
+    const winner = turn === "w" ? "Black" : "White";
+    room.endedResult = `Time out — ${winner} wins`;
+    room.turnStartedAt = null;
+    return true;
+  }
+  return false;
+}
+
 function toPublicState(room: Room, lastMove: PublicRoomState["lastMove"] = null): PublicRoomState {
   const { status: gameStatus, result } = getGameStatus(room);
   const status: PublicRoomState["status"] =
     room.players.length < 2 ? "waiting" : gameStatus;
+
+  // Live remaining for the active side (without mutating room clocks)
+  let clocks = { ...room.clocks };
+  if (status === "playing" && room.turnStartedAt != null) {
+    const turn = room.chess.turn();
+    const elapsed = Date.now() - room.turnStartedAt;
+    clocks = {
+      ...clocks,
+      [turn]: Math.max(0, clocks[turn] - elapsed),
+    };
+  }
 
   return {
     roomId: room.id,
@@ -84,6 +139,10 @@ function toPublicState(room: Room, lastMove: PublicRoomState["lastMove"] = null)
     result: status === "ended" ? result : null,
     lastMove,
     inCheck: room.chess.inCheck(),
+    timeControlMin: room.timeControlMin,
+    clocks,
+    turnStartedAt: status === "playing" ? room.turnStartedAt : null,
+    serverNow: Date.now(),
   };
 }
 
@@ -97,26 +156,33 @@ const io = new Server(httpServer, {
 });
 
 io.on("connection", (socket: Socket) => {
-  socket.on("create-room", ({ playerName }: { playerName: string }, ack) => {
-    const name = (playerName || "Player").trim().slice(0, 20) || "Player";
-    const roomId = generateRoomCode();
-    const room: Room = {
-      id: roomId,
-      players: [{ id: socket.id, name, color: "w" }],
-      chess: new Chess(),
-      spectators: [],
-      createdAt: Date.now(),
-      endedResult: null,
-    };
-    rooms.set(roomId, room);
-    socket.join(roomId);
-    socket.data.roomId = roomId;
-    socket.data.playerName = name;
+  socket.on(
+    "create-room",
+    ({ playerName, timeControlMin }: { playerName: string; timeControlMin?: number }, ack) => {
+      const name = (playerName || "Player").trim().slice(0, 20) || "Player";
+      const tc = parseTimeControl(timeControlMin);
+      const roomId = generateRoomCode();
+      const room: Room = {
+        id: roomId,
+        players: [{ id: socket.id, name, color: "w" }],
+        chess: new Chess(),
+        spectators: [],
+        createdAt: Date.now(),
+        endedResult: null,
+        timeControlMin: tc,
+        clocks: freshClocks(tc),
+        turnStartedAt: null,
+      };
+      rooms.set(roomId, room);
+      socket.join(roomId);
+      socket.data.roomId = roomId;
+      socket.data.playerName = name;
 
-    const payload = { ok: true as const, roomId, color: "w" as Color, state: toPublicState(room) };
-    socket.emit("joined", payload);
-    ack?.(payload);
-  });
+      const payload = { ok: true as const, roomId, color: "w" as Color, state: toPublicState(room) };
+      socket.emit("joined", payload);
+      ack?.(payload);
+    }
+  );
 
   socket.on(
     "join-room",
@@ -170,6 +236,11 @@ io.on("connection", (socket: Socket) => {
       socket.data.roomId = code;
       socket.data.playerName = name;
 
+      // Both players present — start White's clock
+      if (!room.endedResult) {
+        room.turnStartedAt = Date.now();
+      }
+
       const state = toPublicState(room);
       io.to(code).emit("room-update", state);
       const payload = { ok: true as const, roomId: code, color, state };
@@ -212,6 +283,12 @@ io.on("connection", (socket: Socket) => {
         return;
       }
 
+      if (applyClockTick(room)) {
+        io.to(roomId).emit("room-update", toPublicState(room));
+        ack?.({ ok: false, error: "Time expired" });
+        return;
+      }
+
       const { status } = getGameStatus(room);
       if (status === "ended") {
         ack?.({ ok: false, error: "Game is over" });
@@ -233,6 +310,10 @@ io.on("connection", (socket: Socket) => {
           promotion: move.promotion,
         };
 
+        // Opponent's clock starts now (unless game already ended by mate/draw)
+        const after = getGameStatus(room);
+        room.turnStartedAt = after.status === "ended" ? null : Date.now();
+
         const state = toPublicState(room, lastMove);
         io.to(roomId).emit("move-made", state);
         ack?.({ ok: true });
@@ -251,8 +332,15 @@ io.on("connection", (socket: Socket) => {
     if (!player || room.players.length < 2) return;
     if (getGameStatus(room).status === "ended") return;
 
+    applyClockTick(room);
+    if (room.endedResult) {
+      io.to(roomId).emit("room-update", toPublicState(room));
+      return;
+    }
+
     const winner = player.color === "w" ? "Black" : "White";
     room.endedResult = `${player.name} resigned — ${winner} wins`;
+    room.turnStartedAt = null;
     io.to(roomId).emit("room-update", toPublicState(room));
   });
 
@@ -265,6 +353,8 @@ io.on("connection", (socket: Socket) => {
 
     room.chess.reset();
     room.endedResult = null;
+    room.clocks = freshClocks(room.timeControlMin);
+    room.turnStartedAt = room.players.length >= 2 ? Date.now() : null;
     io.to(roomId).emit("room-update", toPublicState(room));
   });
 
@@ -280,6 +370,7 @@ io.on("connection", (socket: Socket) => {
     if (idx !== -1) {
       const left = room.players[idx];
       room.players.splice(idx, 1);
+      room.turnStartedAt = null;
 
       if (room.players.length === 0 && room.spectators.length === 0) {
         rooms.delete(roomId);
@@ -295,7 +386,22 @@ io.on("connection", (socket: Socket) => {
   });
 });
 
-// Clean stale empty rooms every 30 minutes
+// Flag players who run out of time
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (room.players.length < 2 || room.endedResult || room.turnStartedAt == null) continue;
+    const turn = room.chess.turn();
+    const remaining = room.clocks[turn] - (Date.now() - room.turnStartedAt);
+    if (remaining > 0) continue;
+
+    room.clocks[turn] = 0;
+    const winner = turn === "w" ? "Black" : "White";
+    room.endedResult = `Time out — ${winner} wins`;
+    room.turnStartedAt = null;
+    io.to(room.id).emit("room-update", toPublicState(room));
+  }
+}, 250);
+
 setInterval(() => {
   const now = Date.now();
   for (const [id, room] of rooms) {
