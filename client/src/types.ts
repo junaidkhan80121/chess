@@ -1,5 +1,15 @@
 export type Color = "w" | "b";
 
+export interface MoveRecord {
+  from: string;
+  to: string;
+  san: string;
+  captured?: string;
+  promotion?: string;
+  flags?: string;
+  capturedSquare?: string;
+}
+
 export interface RoomState {
   roomId: string;
   fen: string;
@@ -7,14 +17,12 @@ export interface RoomState {
   players: { name: string; color: Color; connected: boolean }[];
   status: "waiting" | "playing" | "ended";
   result: string | null;
-  lastMove: {
-    from: string;
-    to: string;
-    san: string;
-    captured?: string;
-    promotion?: string;
-  } | null;
+  lastMove: MoveRecord | null;
+  moves: string[];
   inCheck: boolean;
+  drawOfferFrom: Color | null;
+  rematchVotes: Color[];
+  paused: boolean;
   timeControlMin: number;
   clocks: { w: number; b: number };
   turnStartedAt: number | null;

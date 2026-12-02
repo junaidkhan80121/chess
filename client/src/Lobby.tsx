@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { TIME_CONTROLS, type TimeControlMin } from "./timeControls";
 import "./Lobby.css";
 
@@ -7,17 +7,36 @@ interface Props {
   error: string | null;
   onCreate: (name: string, timeControlMin: TimeControlMin) => Promise<unknown>;
   onJoin: (roomId: string, name: string) => Promise<unknown>;
+  initialCode?: string;
 }
 
-export function Lobby({ connected, error, onCreate, onJoin }: Props) {
+export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props) {
   const [name, setName] = useState(() => localStorage.getItem("blade-chess-name") || "");
-  const [roomCode, setRoomCode] = useState("");
+  const [roomCode, setRoomCode] = useState(initialCode || "");
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"create" | "join">("create");
+  const [mode, setMode] = useState<"create" | "join">(initialCode ? "join" : "create");
+  const [autoTried, setAutoTried] = useState(false);
   const [timeControlMin, setTimeControlMin] = useState<TimeControlMin>(() => {
     const saved = Number(localStorage.getItem("blade-chess-time"));
     return (TIME_CONTROLS.find((t) => t.min === saved)?.min ?? 10) as TimeControlMin;
   });
+
+  useEffect(() => {
+    if (initialCode) {
+      setRoomCode(initialCode);
+      setMode("join");
+    }
+  }, [initialCode]);
+
+  // Auto-join when arriving via share link and we already have a saved name
+  useEffect(() => {
+    if (!initialCode || !connected || autoTried || busy) return;
+    const saved = localStorage.getItem("blade-chess-name");
+    if (!saved) return;
+    setAutoTried(true);
+    setBusy(true);
+    void onJoin(initialCode, saved).finally(() => setBusy(false));
+  }, [initialCode, connected, autoTried, busy, onJoin]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -131,7 +150,7 @@ export function Lobby({ connected, error, onCreate, onJoin }: Props) {
         </button>
 
         <p className="lobby-hint">
-          Creator picks the clock. Joiner inherits it. Flag falls when time hits zero.
+          Creator picks the clock; joiner inherits it. Flagging loses on time.
         </p>
       </form>
     </div>

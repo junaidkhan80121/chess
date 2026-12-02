@@ -6,13 +6,34 @@ import type { TimeControlMin } from "./timeControls";
 /** Empty URL uses same origin (Vite proxies /socket.io → server in dev). */
 const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? "";
 
+const SEAT_KEY = (roomId: string) => `blade-chess-seat-${roomId}`;
+
 interface JoinResult {
   ok: boolean;
   error?: string;
   roomId?: string;
   color?: Color | null;
   spectator?: boolean;
+  token?: string;
   state?: RoomState;
+}
+
+function saveSeat(roomId: string, token: string, color: Color) {
+  localStorage.setItem(SEAT_KEY(roomId), JSON.stringify({ token, color }));
+}
+
+function loadSeat(roomId: string): { token: string; color: Color } | null {
+  try {
+    const raw = localStorage.getItem(SEAT_KEY(roomId));
+    if (!raw) return null;
+    return JSON.parse(raw) as { token: string; color: Color };
+  } catch {
+    return null;
+  }
+}
+
+function clearSeat(roomId: string) {
+  localStorage.removeItem(SEAT_KEY(roomId));
 }
 
 export function useGameSocket() {
@@ -23,19 +44,65 @@ export function useGameSocket() {
   const [isSpectator, setIsSpectator] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pendingJoin = useRef<((res: JoinResult) => void) | null>(null);
+  const roomIdRef = useRef<string | null>(null);
+  const myColorRef = useRef<Color | null>(null);
 
   const applyJoin = useCallback((res: JoinResult) => {
     if (res.ok && res.state) {
       setRoomState(res.state);
       setMyColor(res.color ?? null);
+      myColorRef.current = res.color ?? null;
       setIsSpectator(!!res.spectator);
       setError(null);
+      roomIdRef.current = res.roomId ?? res.state.roomId;
+      if (res.token && res.roomId && res.color) {
+        saveSeat(res.roomId, res.token, res.color);
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("code", res.state.roomId);
+      window.history.replaceState({}, "", url.toString());
     } else {
       setError(res.error || "Could not join room");
     }
     pendingJoin.current?.(res);
     pendingJoin.current = null;
   }, []);
+
+  const attachHandlers = useCallback(
+    (socket: Socket) => {
+      socket.on("connect", () => {
+        setConnected(true);
+        setError(null);
+        // Auto-reclaim seat after reconnect
+        const roomId = roomIdRef.current;
+        if (roomId && myColorRef.current) {
+          const seat = loadSeat(roomId);
+          if (seat) {
+            const name = localStorage.getItem("blade-chess-name") || "Player";
+            socket.emit(
+              "join-room",
+              { roomId, playerName: name, seatToken: seat.token },
+              (res: JoinResult) => {
+                if (res.ok && res.state) applyJoin(res);
+              }
+            );
+          }
+        }
+      });
+      socket.on("disconnect", () => setConnected(false));
+      socket.on("connect_error", (err) => {
+        setConnected(false);
+        setError(err.message || "Connection failed");
+      });
+      socket.on("joined", (res: JoinResult) => applyJoin(res));
+      socket.on("room-update", (state: RoomState) => setRoomState(state));
+      socket.on("move-made", (state: RoomState) => setRoomState(state));
+      socket.on("player-left", ({ state }: { state: RoomState }) => {
+        setRoomState(state);
+      });
+    },
+    [applyJoin]
+  );
 
   useEffect(() => {
     const socket = io(SERVER_URL || undefined, {
@@ -47,127 +114,120 @@ export function useGameSocket() {
     if (import.meta.env.DEV) {
       (window as unknown as { __chessSocket?: Socket }).__chessSocket = socket;
     }
-
-    socket.on("connect", () => {
-      setConnected(true);
-      setError(null);
-    });
-    socket.on("disconnect", () => setConnected(false));
-    socket.on("connect_error", (err) => {
-      setConnected(false);
-      setError(err.message || "Connection failed");
-    });
-    socket.on("joined", (res: JoinResult) => applyJoin(res));
-    socket.on("room-update", (state: RoomState) => setRoomState(state));
-    socket.on("move-made", (state: RoomState) => setRoomState(state));
-    socket.on("player-left", ({ state }: { state: RoomState }) => {
-      setRoomState(state);
-    });
+    attachHandlers(socket);
 
     return () => {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [applyJoin]);
+  }, [attachHandlers]);
 
-  const createRoom = useCallback((playerName: string, timeControlMin: TimeControlMin = 10) => {
-    return new Promise<JoinResult>((resolve) => {
-      setError(null);
-      pendingJoin.current = resolve;
-      const socket = socketRef.current;
-      if (!socket?.connected) {
-        const fail = { ok: false, error: "Not connected to server" };
-        applyJoin(fail);
-        return;
-      }
-      socket.emit("create-room", { playerName, timeControlMin }, (res: JoinResult) => {
-        if (pendingJoin.current) applyJoin(res);
-      });
-      window.setTimeout(() => {
-        if (pendingJoin.current) {
-          applyJoin({ ok: false, error: "Server did not respond" });
-        }
-      }, 8000);
-    });
-  }, [applyJoin]);
-
-  const joinRoom = useCallback((roomId: string, playerName: string) => {
-    return new Promise<JoinResult>((resolve) => {
-      setError(null);
-      pendingJoin.current = resolve;
-      const socket = socketRef.current;
-      if (!socket?.connected) {
-        applyJoin({ ok: false, error: "Not connected to server" });
-        return;
-      }
-      socket.emit("join-room", { roomId, playerName }, (res: JoinResult) => {
-        if (pendingJoin.current) applyJoin(res);
-      });
-      window.setTimeout(() => {
-        if (pendingJoin.current) {
-          applyJoin({ ok: false, error: "Server did not respond" });
-        }
-      }, 8000);
-    });
-  }, [applyJoin]);
-
-  const makeMove = useCallback(
-    (from: string, to: string, promotion?: string) => {
-      return new Promise<{ ok: boolean; error?: string }>((resolve) => {
+  const createRoom = useCallback(
+    (playerName: string, timeControlMin: TimeControlMin = 10) => {
+      return new Promise<JoinResult>((resolve) => {
+        setError(null);
+        pendingJoin.current = resolve;
         const socket = socketRef.current;
         if (!socket?.connected) {
-          resolve({ ok: false, error: "Not connected" });
+          const fail = { ok: false, error: "Not connected to server" };
+          applyJoin(fail);
           return;
         }
-        let settled = false;
-        const finish = (res: { ok: boolean; error?: string }) => {
-          if (settled) return;
-          settled = true;
-          if (!res.ok) setError(res.error || "Move failed");
-          resolve(res);
-        };
-        socket.emit("make-move", { from, to, promotion }, finish);
-        window.setTimeout(() => finish({ ok: false, error: "Move timed out" }), 5000);
+        socket.emit("create-room", { playerName, timeControlMin }, (res: JoinResult) => {
+          if (pendingJoin.current) applyJoin(res);
+        });
+        window.setTimeout(() => {
+          if (pendingJoin.current) {
+            applyJoin({ ok: false, error: "Server did not respond" });
+          }
+        }, 8000);
       });
     },
-    []
+    [applyJoin]
   );
+
+  const joinRoom = useCallback(
+    (roomId: string, playerName: string) => {
+      return new Promise<JoinResult>((resolve) => {
+        setError(null);
+        pendingJoin.current = resolve;
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          applyJoin({ ok: false, error: "Not connected to server" });
+          return;
+        }
+        const code = roomId.trim().toUpperCase();
+        const seat = loadSeat(code);
+        socket.emit(
+          "join-room",
+          { roomId: code, playerName, seatToken: seat?.token },
+          (res: JoinResult) => {
+            if (pendingJoin.current) applyJoin(res);
+          }
+        );
+        window.setTimeout(() => {
+          if (pendingJoin.current) {
+            applyJoin({ ok: false, error: "Server did not respond" });
+          }
+        }, 8000);
+      });
+    },
+    [applyJoin]
+  );
+
+  const makeMove = useCallback((from: string, to: string, promotion?: string) => {
+    return new Promise<{ ok: boolean; error?: string }>((resolve) => {
+      const socket = socketRef.current;
+      if (!socket?.connected) {
+        resolve({ ok: false, error: "Not connected" });
+        return;
+      }
+      let settled = false;
+      const finish = (res: { ok: boolean; error?: string }) => {
+        if (settled) return;
+        settled = true;
+        if (!res.ok) setError(res.error || "Move failed");
+        resolve(res);
+      };
+      socket.emit("make-move", { from, to, promotion }, finish);
+      window.setTimeout(() => finish({ ok: false, error: "Move timed out" }), 5000);
+    });
+  }, []);
 
   const resign = useCallback(() => {
     socketRef.current?.emit("resign");
   }, []);
 
-  const resetGame = useCallback(() => {
-    socketRef.current?.emit("reset-game");
+  const offerDraw = useCallback(() => {
+    socketRef.current?.emit("offer-draw");
+  }, []);
+
+  const declineDraw = useCallback(() => {
+    socketRef.current?.emit("decline-draw");
+  }, []);
+
+  const requestRematch = useCallback(() => {
+    socketRef.current?.emit("request-rematch");
   }, []);
 
   const leaveRoom = useCallback(() => {
-    const old = socketRef.current;
-    old?.disconnect();
+    const socket = socketRef.current;
+    const roomId = roomIdRef.current;
+    socket?.emit("leave-room");
+    if (roomId) clearSeat(roomId);
+    roomIdRef.current = null;
+    myColorRef.current = null;
     setRoomState(null);
     setMyColor(null);
     setIsSpectator(false);
     setError(null);
-    setConnected(false);
 
-    const socket = io(SERVER_URL || undefined, {
-      path: "/socket.io",
-      transports: ["websocket", "polling"],
-    });
-    socketRef.current = socket;
-    socket.on("connect", () => setConnected(true));
-    socket.on("disconnect", () => setConnected(false));
-    socket.on("connect_error", (err) => {
-      setConnected(false);
-      setError(err.message || "Connection failed");
-    });
-    socket.on("joined", (res: JoinResult) => applyJoin(res));
-    socket.on("room-update", (state: RoomState) => setRoomState(state));
-    socket.on("move-made", (state: RoomState) => setRoomState(state));
-    socket.on("player-left", ({ state }: { state: RoomState }) => {
-      setRoomState(state);
-    });
-  }, [applyJoin]);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("code");
+    window.history.replaceState({}, "", url.pathname);
+
+    // Stay on same socket; leave-room already cleared server seat
+  }, []);
 
   return {
     connected,
@@ -180,7 +240,9 @@ export function useGameSocket() {
     joinRoom,
     makeMove,
     resign,
-    resetGame,
+    offerDraw,
+    declineDraw,
+    requestRematch,
     leaveRoom,
   };
 }

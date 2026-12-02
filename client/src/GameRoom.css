@@ -18,9 +18,42 @@
 
 .game-header,
 .game-layout,
-.game-footer {
+.game-footer,
+.banner {
   position: relative;
   z-index: 1;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0 auto 0.65rem;
+  padding: 0.55rem 0.9rem;
+  width: min(100%, 560px);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  animation: status-in 0.3s ease-out;
+}
+
+.banner.pause {
+  background: rgba(120, 80, 30, 0.35);
+  border: 1px solid rgba(201, 162, 39, 0.4);
+  color: var(--cream);
+}
+
+.banner.draw {
+  background: rgba(40, 70, 90, 0.45);
+  border: 1px solid rgba(120, 170, 200, 0.4);
+  color: var(--cream);
+}
+
+.banner-actions {
+  display: flex;
+  gap: 0.4rem;
 }
 
 .game-header {
@@ -60,14 +93,14 @@
   color: var(--cream-muted);
 }
 
-.time-chip-badge strong {
-  letter-spacing: 0.04em;
-}
-
 .room-chip strong {
   color: var(--gold);
   letter-spacing: 0.12em;
   font-weight: 600;
+}
+
+.time-chip-badge strong {
+  letter-spacing: 0.04em;
 }
 
 .room-chip button,
@@ -126,11 +159,11 @@
   border-radius: 8px;
   position: relative;
   overflow: hidden;
-}
-
-.player-card.active {
-  border-color: rgba(201, 162, 39, 0.55);
-  box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.2);
+  transition:
+    border-color 0.35s ease,
+    box-shadow 0.35s ease,
+    background 0.35s ease,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .player-meta {
@@ -139,6 +172,28 @@
   gap: 0.65rem;
   min-width: 0;
   flex: 1;
+}
+
+.player-card.active {
+  border-color: rgba(201, 162, 39, 0.55);
+  background: rgba(36, 28, 20, 0.85);
+  box-shadow:
+    0 0 0 1px rgba(201, 162, 39, 0.2),
+    0 8px 28px rgba(201, 162, 39, 0.12);
+  transform: translateY(-2px);
+}
+
+.player-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(201, 162, 39, 0.14) 50%, transparent 70%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.player-card.active::after {
+  animation: card-sheen 0.9s ease-out;
 }
 
 .player-color {
@@ -196,15 +251,88 @@
   50% { opacity: 0.65; }
 }
 
-.you-badge {
+.you-badge,
+.offline-badge {
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #1a1510;
-  background: var(--gold);
   padding: 0.2rem 0.45rem;
   border-radius: 4px;
+}
+
+.you-badge {
+  color: #1a1510;
+  background: var(--gold);
+}
+
+.offline-badge {
+  color: #f0c8b0;
+  background: rgba(140, 50, 30, 0.55);
+  border: 1px solid rgba(200, 90, 60, 0.4);
+}
+
+.player-card.offline {
+  opacity: 0.72;
+  border-color: rgba(180, 90, 50, 0.35);
+}
+
+.move-list {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  background: rgba(26, 21, 16, 0.65);
+  border: 1px solid rgba(201, 162, 39, 0.12);
+  border-radius: 8px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.move-list-title {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream-muted);
+}
+
+.move-list-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--cream-muted);
+  opacity: 0.7;
+}
+
+.move-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: 2rem 1fr 1fr;
+  gap: 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--cream);
+}
+
+.move-num {
+  color: var(--cream-muted);
+}
+
+.move-san {
+  letter-spacing: 0.02em;
+}
+
+.ghost-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .turn-pulse {
@@ -214,7 +342,11 @@
   bottom: 0;
   width: 3px;
   background: var(--gold);
-  animation: pulse-bar 1.4s ease-in-out infinite;
+  box-shadow: 0 0 10px rgba(201, 162, 39, 0.7);
+  transform-origin: center;
+  animation:
+    bar-in 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    pulse-bar 1.4s ease-in-out 0.35s infinite;
 }
 
 .game-footer {
@@ -233,6 +365,14 @@
   font-family: var(--font-display);
   font-size: 1.35rem;
   color: var(--cream);
+  animation: status-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.status-main.check {
+  color: #f0a890;
+  animation:
+    status-in 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    status-shake 0.4s ease-in-out 0.1s;
 }
 
 .status-sub {
@@ -260,16 +400,63 @@
   background: rgba(140, 40, 30, 0.15);
 }
 
-.last-san {
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-  color: var(--gold);
-  letter-spacing: 0.04em;
+.room-chip button,
+.leave-btn,
+.ghost-btn {
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.room-chip button:hover,
+.ghost-btn:hover {
+  background: rgba(201, 162, 39, 0.22);
+}
+
+.room-chip button:active,
+.leave-btn:active,
+.ghost-btn:active {
+  transform: scale(0.95);
 }
 
 @keyframes pulse-bar {
   0%, 100% { opacity: 0.4; }
   50% { opacity: 1; }
+}
+
+@keyframes bar-in {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes card-sheen {
+  to { transform: translateX(100%); }
+}
+
+@keyframes status-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes status-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-card,
+  .player-card::after,
+  .turn-pulse,
+  .status-main,
+  .banner {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .player-card.active {
+    transform: none;
+  }
 }
 
 @media (min-width: 900px) {
@@ -318,5 +505,13 @@
     width: 100%;
     text-align: center;
     font-size: 1.35rem;
+  }
+
+  .move-list {
+    max-height: min(40vh, 320px);
+  }
+
+  .banner {
+    width: min(100%, 1100px);
   }
 }
