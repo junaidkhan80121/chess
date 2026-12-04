@@ -24,7 +24,10 @@ export interface RoomState {
   rematchVotes: Color[];
   paused: boolean;
   timeControlMin: number;
+  incrementSec: number;
   clocks: { w: number; b: number };
   turnStartedAt: number | null;
   serverNow: number;
+  vsAi: boolean;
+  aiDifficulty: "easy" | "medium" | "hard" | null;
 }

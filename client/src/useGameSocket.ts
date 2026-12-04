@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import type { Color, RoomState } from "./types";
-import type { TimeControlMin } from "./timeControls";
+import type { AiDifficulty, IncrementSec, TimeControlMin } from "./timeControls";
+
+export interface CreateRoomOpts {
+  playerName: string;
+  timeControlMin?: TimeControlMin;
+  incrementSec?: IncrementSec;
+  vsAi?: boolean;
+  aiDifficulty?: AiDifficulty;
+}
 
 /** Empty URL uses same origin (Vite proxies /socket.io → server in dev). */
 const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? "";
@@ -123,7 +131,7 @@ export function useGameSocket() {
   }, [attachHandlers]);
 
   const createRoom = useCallback(
-    (playerName: string, timeControlMin: TimeControlMin = 10) => {
+    (opts: CreateRoomOpts) => {
       return new Promise<JoinResult>((resolve) => {
         setError(null);
         pendingJoin.current = resolve;
@@ -133,9 +141,19 @@ export function useGameSocket() {
           applyJoin(fail);
           return;
         }
-        socket.emit("create-room", { playerName, timeControlMin }, (res: JoinResult) => {
-          if (pendingJoin.current) applyJoin(res);
-        });
+        socket.emit(
+          "create-room",
+          {
+            playerName: opts.playerName,
+            timeControlMin: opts.timeControlMin ?? 10,
+            incrementSec: opts.incrementSec ?? 0,
+            vsAi: !!opts.vsAi,
+            aiDifficulty: opts.aiDifficulty ?? "medium",
+          },
+          (res: JoinResult) => {
+            if (pendingJoin.current) applyJoin(res);
+          }
+        );
         window.setTimeout(() => {
           if (pendingJoin.current) {
             applyJoin({ ok: false, error: "Server did not respond" });

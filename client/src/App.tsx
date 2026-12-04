@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Lobby } from "./Lobby";
+import { Lobby, type CreateOptions } from "./Lobby";
 import { GameRoom } from "./GameRoom";
 import { useGameSocket } from "./useGameSocket";
 
@@ -31,12 +31,24 @@ export default function App() {
     setInviteCode(undefined);
   }, [leaveRoom]);
 
+  const handleCreate = useCallback(
+    (opts: CreateOptions) =>
+      createRoom({
+        playerName: opts.name,
+        timeControlMin: opts.timeControlMin,
+        incrementSec: opts.incrementSec,
+        vsAi: opts.vsAi,
+        aiDifficulty: opts.aiDifficulty,
+      }),
+    [createRoom]
+  );
+
   if (!roomState) {
     return (
       <Lobby
         connected={connected}
         error={error}
-        onCreate={createRoom}
+        onCreate={handleCreate}
         onJoin={joinRoom}
         initialCode={inviteCode}
       />

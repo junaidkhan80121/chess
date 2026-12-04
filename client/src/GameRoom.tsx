@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ChessBoard } from "./ChessBoard";
 import { formatClock, timeControlLabel } from "./timeControls";
+import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
 import type { Color, RoomState } from "./types";
 import "./GameRoom.css";
 
@@ -54,13 +55,58 @@ export function GameRoom({
   onLeave,
 }: Props) {
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const [muted, setMutedUi] = useState(() => isMuted());
   const movesEndRef = useRef<HTMLLIElement | null>(null);
+  const soundKeyRef = useRef<string | null>(null);
+  const lowTickRef = useRef(false);
   const clocks = useLiveClocks(state);
-  const tcLabel = timeControlLabel(state.timeControlMin ?? 10);
+  const tcLabel = timeControlLabel(state.timeControlMin ?? 10, state.incrementSec ?? 0);
 
   useEffect(() => {
     movesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [state.moves.length]);
+
+  useEffect(() => {
+    const last = state.lastMove;
+    if (!last) {
+      soundKeyRef.current = null;
+      return;
+    }
+    const key = `${state.moves.length}:${last.san}:${state.status}:${state.result ?? ""}`;
+    if (soundKeyRef.current === key) return;
+    soundKeyRef.current = key;
+    soundForMove({
+      captured: last.captured,
+      flags: last.flags,
+      inCheck: state.inCheck && state.status === "playing",
+      gameEnded: state.status === "ended",
+    });
+  }, [state.lastMove, state.moves.length, state.inCheck, state.status, state.result]);
+
+  useEffect(() => {
+    if (state.status === "ended" && !state.lastMove) {
+      const key = `end:${state.result ?? ""}`;
+      if (soundKeyRef.current === key) return;
+      soundKeyRef.current = key;
+      playSound("gameEnd");
+    }
+  }, [state.status, state.result, state.lastMove]);
+
+  useEffect(() => {
+    if (!myColor || state.status !== "playing" || state.paused) {
+      lowTickRef.current = false;
+      return;
+    }
+    const mine = clocks[myColor];
+    if (mine > 0 && mine < 10_000) {
+      if (!lowTickRef.current) {
+        lowTickRef.current = true;
+        playSound("lowTime");
+      }
+    } else {
+      lowTickRef.current = false;
+    }
+  }, [clocks, myColor, state.status, state.paused]);
 
   async function copyCode() {
     try {
@@ -121,6 +167,7 @@ export function GameRoom({
   else if (state.paused || opponentDisconnected) statusText = "Opponent disconnected — game paused";
   else if (state.status === "waiting") statusText = "Waiting for opponent…";
   else if (state.status === "ended") statusText = state.result || "Game over";
+  else if (state.vsAi && state.turn === "b") statusText = "Bot is thinking…";
   else if (state.inCheck) statusText = `${state.turn === "w" ? "White" : "Black"} is in check`;
   else statusText = `${state.turn === "w" ? "White" : "Black"} to move`;
 
@@ -144,17 +191,38 @@ export function GameRoom({
             <span>Clock</span>
             <strong>{tcLabel}</strong>
           </div>
-          <div className="room-chip">
-            <span>Room</span>
-            <strong>{state.roomId}</strong>
-            <button type="button" onClick={() => void copyCode()}>
-              {copied === "code" ? "Copied" : "Copy"}
-            </button>
-            <button type="button" onClick={() => void copyLink()}>
-              {copied === "link" ? "Link copied" : "Share"}
-            </button>
-          </div>
+          {state.vsAi && (
+            <div className="room-chip" title="Playing the computer">
+              <span>Mode</span>
+              <strong>vs AI · {state.aiDifficulty ?? "medium"}</strong>
+            </div>
+          )}
+          {!state.vsAi && (
+            <div className="room-chip">
+              <span>Room</span>
+              <strong>{state.roomId}</strong>
+              <button type="button" onClick={() => void copyCode()}>
+                {copied === "code" ? "Copied" : "Copy"}
+              </button>
+              <button type="button" onClick={() => void copyLink()}>
+                {copied === "link" ? "Link copied" : "Share"}
+              </button>
+            </div>
+          )}
         </div>
+        <button
+          type="button"
+          className="leave-btn mute-btn"
+          onClick={() => {
+            const next = !muted;
+            setMuted(next);
+            setMutedUi(next);
+          }}
+          aria-pressed={muted}
+          title={muted ? "Unmute sounds" : "Mute sounds"}
+        >
+          {muted ? "Muted" : "Sound"}
+        </button>
         <button type="button" className="leave-btn" onClick={onLeave}>
           Leave
         </button>

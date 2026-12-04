@@ -4,6 +4,7 @@ import { Server, Socket } from "socket.io";
 import cors from "cors";
 import { Chess, type Square } from "chess.js";
 import { randomBytes } from "crypto";
+import { botAcceptsDraw, pickAiMove, type AiDifficulty } from "./ai.js";
 
 const PORT = Number(process.env.PORT) || 3001;
 const RECONNECT_GRACE_MS = 90_000;
@@ -12,6 +13,9 @@ type Color = "w" | "b";
 
 const TIME_OPTIONS_MIN = [1, 2, 5, 10, 30, 60] as const;
 type TimeControlMin = (typeof TIME_OPTIONS_MIN)[number];
+const INCREMENT_OPTIONS_SEC = [0, 1, 2, 3, 5, 10] as const;
+type IncrementSec = (typeof INCREMENT_OPTIONS_SEC)[number];
+const AI_DIFFICULTIES = ["easy", "medium", "hard"] as const;
 
 interface Player {
   id: string;
@@ -19,6 +23,7 @@ interface Player {
   color: Color;
   token: string;
   connected: boolean;
+  isBot?: boolean;
 }
 
 interface MoveRecord {
@@ -43,8 +48,12 @@ interface Room {
   rematchVotes: Set<Color>;
   disconnectTimers: Map<Color, ReturnType<typeof setTimeout>>;
   timeControlMin: TimeControlMin;
+  incrementSec: IncrementSec;
   clocks: { w: number; b: number };
   turnStartedAt: number | null;
+  vsAi: boolean;
+  aiDifficulty: AiDifficulty;
+  aiTimer: ReturnType<typeof setTimeout> | null;
 }
 
 interface PublicRoomState {
@@ -61,9 +70,12 @@ interface PublicRoomState {
   rematchVotes: Color[];
   paused: boolean;
   timeControlMin: number;
+  incrementSec: number;
   clocks: { w: number; b: number };
   turnStartedAt: number | null;
   serverNow: number;
+  vsAi: boolean;
+  aiDifficulty: AiDifficulty | null;
 }
 
 const rooms = new Map<string, Room>();
@@ -88,9 +100,29 @@ function parseTimeControl(raw: unknown): TimeControlMin {
   return 10;
 }
 
+function parseIncrement(raw: unknown): IncrementSec {
+  const n = Number(raw);
+  if ((INCREMENT_OPTIONS_SEC as readonly number[]).includes(n)) return n as IncrementSec;
+  return 0;
+}
+
+function parseAiDifficulty(raw: unknown): AiDifficulty {
+  if (typeof raw === "string" && (AI_DIFFICULTIES as readonly string[]).includes(raw)) {
+    return raw as AiDifficulty;
+  }
+  return "medium";
+}
+
 function freshClocks(min: TimeControlMin): { w: number; b: number } {
   const ms = min * 60 * 1000;
   return { w: ms, b: ms };
+}
+
+function clearAiTimer(room: Room) {
+  if (room.aiTimer) {
+    clearTimeout(room.aiTimer);
+    room.aiTimer = null;
+  }
 }
 
 /** Bank elapsed time onto the side to move. Returns true if they flagged. */
@@ -184,10 +216,102 @@ function toPublicState(room: Room): PublicRoomState {
     rematchVotes: [...room.rematchVotes],
     paused,
     timeControlMin: room.timeControlMin,
+    incrementSec: room.incrementSec,
     clocks,
     turnStartedAt: status === "playing" && !paused ? room.turnStartedAt : null,
     serverNow: Date.now(),
+    vsAi: room.vsAi,
+    aiDifficulty: room.vsAi ? room.aiDifficulty : null,
   };
+}
+
+function applyLegalMove(
+  room: Room,
+  from: string,
+  to: string,
+  promotion?: string
+): { ok: true; mover: Color } | { ok: false; error: string } {
+  if (applyClockTick(room)) {
+    return { ok: false, error: "Time expired" };
+  }
+
+  const { status } = getGameStatus(room);
+  if (status === "ended") {
+    return { ok: false, error: "Game is over" };
+  }
+
+  try {
+    const move = room.chess.move({
+      from: from as Square,
+      to: to as Square,
+      promotion: (promotion as "q" | "r" | "b" | "n") || undefined,
+    });
+
+    let capturedSquare: string | undefined;
+    if (move.flags.includes("e")) {
+      capturedSquare = `${move.to[0]}${move.from[1]}`;
+    }
+
+    const mover = move.color as Color;
+    if (room.incrementSec > 0) {
+      room.clocks[mover] += room.incrementSec * 1000;
+    }
+
+    room.lastMove = {
+      from: move.from,
+      to: move.to,
+      san: move.san,
+      captured: move.captured,
+      promotion: move.promotion,
+      flags: move.flags,
+      capturedSquare,
+    };
+    room.drawOfferFrom = null;
+    room.rematchVotes.clear();
+
+    const after = getGameStatus(room);
+    room.turnStartedAt = after.status === "ended" ? null : Date.now();
+    return { ok: true, mover };
+  } catch {
+    return { ok: false, error: "Illegal move" };
+  }
+}
+
+function scheduleAiMove(room: Room) {
+  clearAiTimer(room);
+  if (!room.vsAi || room.endedResult || isPaused(room)) return;
+  if (!bothSeated(room)) return;
+  const bot = room.players.find((p) => p.isBot);
+  if (!bot) return;
+  if (getGameStatus(room).status !== "playing") return;
+  if (room.chess.turn() !== bot.color) return;
+
+  const thinkMs =
+    room.aiDifficulty === "easy"
+      ? 350 + Math.random() * 400
+      : room.aiDifficulty === "medium"
+        ? 550 + Math.random() * 500
+        : 700 + Math.random() * 700;
+
+  room.aiTimer = setTimeout(() => {
+    room.aiTimer = null;
+    const current = rooms.get(room.id);
+    if (!current || !current.vsAi || current.endedResult) return;
+    if (isPaused(current) || getGameStatus(current).status !== "playing") return;
+    const seat = current.players.find((p) => p.isBot);
+    if (!seat || current.chess.turn() !== seat.color) return;
+
+    const pick = pickAiMove(current.chess.fen(), current.aiDifficulty);
+    if (!pick) return;
+
+    const result = applyLegalMove(current, pick.from, pick.to, pick.promotion);
+    if (!result.ok) {
+      if (current.endedResult) broadcast(current);
+      return;
+    }
+
+    io.to(current.id).emit("move-made", toPublicState(current));
+  }, thinkMs);
 }
 
 function broadcast(room: Room) {
@@ -248,11 +372,26 @@ io.on("connection", (socket: Socket) => {
   socket.on(
     "create-room",
     (
-      { playerName, timeControlMin }: { playerName: string; timeControlMin?: number },
+      {
+        playerName,
+        timeControlMin,
+        incrementSec,
+        vsAi,
+        aiDifficulty,
+      }: {
+        playerName: string;
+        timeControlMin?: number;
+        incrementSec?: number;
+        vsAi?: boolean;
+        aiDifficulty?: string;
+      },
       ack?: (res: unknown) => void
     ) => {
       const name = (playerName || "Player").trim().slice(0, 20) || "Player";
       const tc = parseTimeControl(timeControlMin);
+      const inc = parseIncrement(incrementSec);
+      const playAi = !!vsAi;
+      const difficulty = parseAiDifficulty(aiDifficulty);
       const roomId = generateRoomCode();
       const token = newSeatToken();
       const room: Room = {
@@ -267,9 +406,26 @@ io.on("connection", (socket: Socket) => {
         rematchVotes: new Set(),
         disconnectTimers: new Map(),
         timeControlMin: tc,
+        incrementSec: inc,
         clocks: freshClocks(tc),
         turnStartedAt: null,
+        vsAi: playAi,
+        aiDifficulty: difficulty,
+        aiTimer: null,
       };
+
+      if (playAi) {
+        room.players.push({
+          id: `bot:${roomId}`,
+          name: `Blade Bot (${difficulty})`,
+          color: "b",
+          token: newSeatToken(),
+          connected: true,
+          isBot: true,
+        });
+        room.turnStartedAt = Date.now();
+      }
+
       rooms.set(roomId, room);
       socket.join(roomId);
       socket.data.roomId = roomId;
@@ -457,51 +613,17 @@ io.on("connection", (socket: Socket) => {
         return;
       }
 
-      if (applyClockTick(room)) {
-        broadcast(room);
-        ack?.({ ok: false, error: "Time expired" });
+      const result = applyLegalMove(room, payload.from, payload.to, payload.promotion);
+      if (!result.ok) {
+        if (room.endedResult) broadcast(room);
+        ack?.({ ok: false, error: result.error });
         return;
       }
 
-      const { status } = getGameStatus(room);
-      if (status === "ended") {
-        ack?.({ ok: false, error: "Game is over" });
-        return;
-      }
-
-      try {
-        const move = room.chess.move({
-          from: payload.from as Square,
-          to: payload.to as Square,
-          promotion: (payload.promotion as "q" | "r" | "b" | "n") || undefined,
-        });
-
-        let capturedSquare: string | undefined;
-        if (move.flags.includes("e")) {
-          capturedSquare = `${move.to[0]}${move.from[1]}`;
-        }
-
-        room.lastMove = {
-          from: move.from,
-          to: move.to,
-          san: move.san,
-          captured: move.captured,
-          promotion: move.promotion,
-          flags: move.flags,
-          capturedSquare,
-        };
-        room.drawOfferFrom = null;
-        room.rematchVotes.clear();
-
-        const after = getGameStatus(room);
-        room.turnStartedAt = after.status === "ended" ? null : Date.now();
-
-        const state = toPublicState(room);
-        io.to(roomId).emit("move-made", state);
-        ack?.({ ok: true });
-      } catch {
-        ack?.({ ok: false, error: "Illegal move" });
-      }
+      const state = toPublicState(room);
+      io.to(roomId).emit("move-made", state);
+      ack?.({ ok: true });
+      scheduleAiMove(room);
     }
   );
 
@@ -548,6 +670,29 @@ io.on("connection", (socket: Socket) => {
 
     room.drawOfferFrom = player.color;
     broadcast(room);
+
+    // Bot decides on draw offers
+    if (room.vsAi) {
+      const bot = room.players.find((p) => p.isBot);
+      if (bot && room.drawOfferFrom !== bot.color) {
+        clearAiTimer(room);
+        room.aiTimer = setTimeout(() => {
+          room.aiTimer = null;
+          const current = rooms.get(room.id);
+          if (!current || current.drawOfferFrom !== player.color) return;
+          if (botAcceptsDraw(current.chess.fen())) {
+            freezeClock(current);
+            current.endedResult = "Draw by agreement";
+            current.turnStartedAt = null;
+            current.drawOfferFrom = null;
+            current.rematchVotes.clear();
+          } else {
+            current.drawOfferFrom = null;
+          }
+          broadcast(current);
+        }, 600 + Math.random() * 800);
+      }
+    }
   });
 
   socket.on("decline-draw", () => {
@@ -573,7 +718,14 @@ io.on("connection", (socket: Socket) => {
     if (getGameStatus(room).status !== "ended") return;
 
     room.rematchVotes.add(player.color);
+
+    if (room.vsAi) {
+      const bot = room.players.find((p) => p.isBot);
+      if (bot) room.rematchVotes.add(bot.color);
+    }
+
     if (room.rematchVotes.has("w") && room.rematchVotes.has("b")) {
+      clearAiTimer(room);
       room.chess.reset();
       room.endedResult = null;
       room.lastMove = null;
@@ -595,9 +747,18 @@ io.on("connection", (socket: Socket) => {
     const player = findPlayer(room, socket.id);
     if (player) {
       const left = { ...player };
+      clearAiTimer(room);
       removePlayer(room, player.color);
       socket.leave(roomId);
       delete socket.data.roomId;
+
+      if (room.vsAi) {
+        for (const color of room.disconnectTimers.keys()) {
+          clearDisconnectTimer(room, color);
+        }
+        rooms.delete(roomId);
+        return;
+      }
 
       if (room.players.length === 0 && room.spectators.length === 0) {
         rooms.delete(roomId);
