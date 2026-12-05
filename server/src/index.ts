@@ -4,9 +4,14 @@ import { Server, Socket } from "socket.io";
 import cors from "cors";
 import { Chess, type Square } from "chess.js";
 import { randomBytes } from "crypto";
+import path from "path";
+import { existsSync } from "fs";
+import { fileURLToPath } from "url";
 import { botAcceptsDraw, pickAiMove, type AiDifficulty } from "./ai.js";
 
 const PORT = Number(process.env.PORT) || 3001;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLIENT_DIST = path.resolve(__dirname, "../../client/dist");
 const RECONNECT_GRACE_MS = 90_000;
 
 type Color = "w" | "b";
@@ -997,6 +1002,17 @@ setInterval(() => {
   }
 }, 60_000);
 
+// Production: serve the Vite client from the same origin (Render single service).
+if (existsSync(CLIENT_DIST)) {
+  app.use(express.static(CLIENT_DIST));
+  app.get(/.*/, (_req, res) => {
+    res.sendFile(path.join(CLIENT_DIST, "index.html"));
+  });
+}
+
 httpServer.listen(PORT, () => {
   console.log(`Chess server listening on http://localhost:${PORT}`);
+  if (existsSync(CLIENT_DIST)) {
+    console.log(`Serving client from ${CLIENT_DIST}`);
+  }
 });

@@ -33,6 +33,24 @@ npm run dev
 
 Open two browser windows, create a room in one, join with the code (or shared link) in the other.
 
-### Production tip
+## Deploy on Render (recommended: one Web Service)
 
-Set `VITE_SERVER_URL` to your Socket.IO server origin when the client is not served behind the Vite `/socket.io` proxy.
+The server can serve the built Vite client from `client/dist`, so Socket.IO stays same-origin (no `VITE_SERVER_URL` needed).
+
+1. Push this repo to GitHub.
+2. In [Render](https://dashboard.render.com) → **New** → **Blueprint** (uses `render.yaml`),  
+   **or** **New** → **Web Service** and connect the repo with:
+   - **Root Directory:** leave blank (repo root)
+   - **Build Command:** `npm run build`
+   - **Start Command:** `npm start`
+   - **Instance type:** Free is fine to try
+3. Deploy. Open the service URL (HTTPS). Create a room in one tab, join in another.
+
+Notes:
+- Free tier spins down after idle; first load may be slow.
+- Video calls need HTTPS (Render gives you that) and both players must allow camera/mic.
+- Rooms live in memory — restarting the service clears active games.
+
+### Split deploy (optional)
+
+If you host the client separately (Static Site), set build env `VITE_SERVER_URL` to your Web Service origin (e.g. `https://blade-chess.onrender.com`) and keep the API as its own Web Service (`npm install --prefix server` / `npm start --prefix server`).
