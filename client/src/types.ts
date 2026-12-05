@@ -1,5 +1,13 @@
 export type Color = "w" | "b";
 
+export interface ChatMessage {
+  id: string;
+  name: string;
+  color: Color | null;
+  text: string;
+  at: number;
+}
+
 export interface MoveRecord {
   from: string;
   to: string;

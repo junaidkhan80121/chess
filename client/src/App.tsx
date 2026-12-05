@@ -23,7 +23,9 @@ export default function App() {
     offerDraw,
     declineDraw,
     requestRematch,
+    sendChat,
     leaveRoom,
+    chatMessages,
   } = useGameSocket();
 
   const handleLeave = useCallback(() => {
@@ -68,6 +70,8 @@ export default function App() {
       onDeclineDraw={declineDraw}
       onRematch={requestRematch}
       onLeave={handleLeave}
+      chatMessages={chatMessages}
+      onSendChat={sendChat}
     />
   );
 }

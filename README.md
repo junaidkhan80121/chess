@@ -8,6 +8,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Time controls: **1 / 2 / 5 / 10 / 30 min** and **1 hour**, plus Fischer **increments** (+0 / +1 / +2 / +3 / +5 / +10)
 - **Play vs AI** (easy / medium / hard) or create/join multiplayer rooms
 - Move / capture / check / game-end **sounds** (mute toggle in-game)
+- In-game **chat** between players (quick messages + free text; spectators can chat too)
 - Create or join rooms with a 6-character code (or shareable `?code=` link)
 - Reconnect with a 90s grace period if a player drops; game pauses while they are offline
 - Move history, draw offers, and mutual rematch

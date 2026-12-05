@@ -36,6 +36,14 @@ interface MoveRecord {
   capturedSquare?: string;
 }
 
+interface ChatMessage {
+  id: string;
+  name: string;
+  color: Color | null;
+  text: string;
+  at: number;
+}
+
 interface Room {
   id: string;
   players: Player[];
@@ -54,6 +62,24 @@ interface Room {
   vsAi: boolean;
   aiDifficulty: AiDifficulty;
   aiTimer: ReturnType<typeof setTimeout> | null;
+  chat: ChatMessage[];
+}
+
+const MAX_CHAT = 80;
+const MAX_CHAT_LEN = 120;
+const CHAT_COOLDOWN_MS = 700;
+
+function sanitizeChatText(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, MAX_CHAT_LEN);
+  return text.length > 0 ? text : null;
+}
+
+function pushChat(room: Room, msg: ChatMessage) {
+  room.chat.push(msg);
+  if (room.chat.length > MAX_CHAT) {
+    room.chat.splice(0, room.chat.length - MAX_CHAT);
+  }
 }
 
 interface PublicRoomState {
@@ -412,6 +438,7 @@ io.on("connection", (socket: Socket) => {
         vsAi: playAi,
         aiDifficulty: difficulty,
         aiTimer: null,
+        chat: [],
       };
 
       if (playAi) {
@@ -437,6 +464,7 @@ io.on("connection", (socket: Socket) => {
         color: "w" as Color,
         token,
         state: toPublicState(room),
+        chat: room.chat,
       };
       socket.emit("joined", payload);
       ack?.(payload);
@@ -486,6 +514,7 @@ io.on("connection", (socket: Socket) => {
             color: seat.color,
             token: seat.token,
             state,
+            chat: room.chat,
           };
           socket.emit("joined", payload);
           ack?.(payload);
@@ -503,6 +532,7 @@ io.on("connection", (socket: Socket) => {
           color: existing.color,
           token: existing.token,
           state: toPublicState(room),
+          chat: room.chat,
         };
         socket.emit("joined", payload);
         ack?.(payload);
@@ -531,6 +561,7 @@ io.on("connection", (socket: Socket) => {
           color: nameMatch.color,
           token: nameMatch.token,
           state,
+          chat: room.chat,
         };
         socket.emit("joined", payload);
         ack?.(payload);
@@ -548,6 +579,7 @@ io.on("connection", (socket: Socket) => {
           color: null as Color | null,
           spectator: true,
           state: toPublicState(room),
+          chat: room.chat,
         };
         socket.emit("joined", payload);
         ack?.(payload);
@@ -568,9 +600,65 @@ io.on("connection", (socket: Socket) => {
 
       const state = toPublicState(room);
       io.to(code).emit("room-update", state);
-      const payload = { ok: true as const, roomId: code, color, token, state };
+      const payload = {
+        ok: true as const,
+        roomId: code,
+        color,
+        token,
+        state,
+        chat: room.chat,
+      };
       socket.emit("joined", payload);
       ack?.(payload);
+    }
+  );
+
+  socket.on(
+    "chat-send",
+    (
+      payload: { text?: string },
+      ack?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const roomId = socket.data.roomId as string | undefined;
+      if (!roomId) {
+        ack?.({ ok: false, error: "Not in a room" });
+        return;
+      }
+      const room = rooms.get(roomId);
+      if (!room) {
+        ack?.({ ok: false, error: "Room not found" });
+        return;
+      }
+
+      const text = sanitizeChatText(payload?.text);
+      if (!text) {
+        ack?.({ ok: false, error: "Empty message" });
+        return;
+      }
+
+      const now = Date.now();
+      const last = Number(socket.data.lastChatAt) || 0;
+      if (now - last < CHAT_COOLDOWN_MS) {
+        ack?.({ ok: false, error: "Slow down" });
+        return;
+      }
+      socket.data.lastChatAt = now;
+
+      const player = findPlayer(room, socket.id);
+      const name =
+        player?.name ||
+        (socket.data.playerName as string | undefined) ||
+        (socket.data.spectator ? "Spectator" : "Player");
+      const msg: ChatMessage = {
+        id: randomBytes(6).toString("hex"),
+        name: String(name).slice(0, 20),
+        color: player?.color ?? null,
+        text,
+        at: now,
+      };
+      pushChat(room, msg);
+      io.to(roomId).emit("chat-message", msg);
+      ack?.({ ok: true });
     }
   );
 

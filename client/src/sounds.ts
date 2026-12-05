@@ -1,4 +1,4 @@
-type SoundKind = "move" | "capture" | "check" | "castle" | "gameEnd" | "lowTime";
+type SoundKind = "move" | "capture" | "check" | "castle" | "gameEnd" | "lowTime" | "chat";
 
 let ctx: AudioContext | null = null;
 let muted = localStorage.getItem("blade-chess-mute") === "1";
@@ -82,6 +82,10 @@ export function playSound(kind: SoundKind) {
       break;
     case "lowTime":
       tone(880, 0.05, "square", 0.045);
+      break;
+    case "chat":
+      tone(640, 0.045, "sine", 0.035);
+      tone(820, 0.04, "triangle", 0.025, 0.03);
       break;
   }
 }

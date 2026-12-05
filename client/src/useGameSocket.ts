@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import type { Color, RoomState } from "./types";
+import type { ChatMessage, Color, RoomState } from "./types";
 import type { AiDifficulty, IncrementSec, TimeControlMin } from "./timeControls";
+import { playSound } from "./sounds";
 
 export interface CreateRoomOpts {
   playerName: string;
@@ -24,6 +25,7 @@ interface JoinResult {
   spectator?: boolean;
   token?: string;
   state?: RoomState;
+  chat?: ChatMessage[];
 }
 
 function saveSeat(roomId: string, token: string, color: Color) {
@@ -51,6 +53,7 @@ export function useGameSocket() {
   const [myColor, setMyColor] = useState<Color | null>(null);
   const [isSpectator, setIsSpectator] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const pendingJoin = useRef<((res: JoinResult) => void) | null>(null);
   const roomIdRef = useRef<string | null>(null);
   const myColorRef = useRef<Color | null>(null);
@@ -62,6 +65,7 @@ export function useGameSocket() {
       myColorRef.current = res.color ?? null;
       setIsSpectator(!!res.spectator);
       setError(null);
+      setChatMessages(res.chat ?? []);
       roomIdRef.current = res.roomId ?? res.state.roomId;
       if (res.token && res.roomId && res.color) {
         saveSeat(res.roomId, res.token, res.color);
@@ -107,6 +111,15 @@ export function useGameSocket() {
       socket.on("move-made", (state: RoomState) => setRoomState(state));
       socket.on("player-left", ({ state }: { state: RoomState }) => {
         setRoomState(state);
+      });
+      socket.on("chat-message", (msg: ChatMessage) => {
+        setChatMessages((prev) => {
+          if (prev.some((m) => m.id === msg.id)) return prev;
+          return [...prev, msg].slice(-80);
+        });
+        if (msg.color !== myColorRef.current) {
+          playSound("chat");
+        }
       });
     },
     [applyJoin]
@@ -228,6 +241,12 @@ export function useGameSocket() {
     socketRef.current?.emit("request-rematch");
   }, []);
 
+  const sendChat = useCallback((text: string) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    socket.emit("chat-send", { text });
+  }, []);
+
   const leaveRoom = useCallback(() => {
     const socket = socketRef.current;
     const roomId = roomIdRef.current;
@@ -238,6 +257,7 @@ export function useGameSocket() {
     setRoomState(null);
     setMyColor(null);
     setIsSpectator(false);
+    setChatMessages([]);
     setError(null);
 
     const url = new URL(window.location.href);
@@ -254,6 +274,7 @@ export function useGameSocket() {
     isSpectator,
     error,
     setError,
+    chatMessages,
     createRoom,
     joinRoom,
     makeMove,
@@ -261,6 +282,7 @@ export function useGameSocket() {
     offerDraw,
     declineDraw,
     requestRematch,
+    sendChat,
     leaveRoom,
   };
 }

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ChessBoard } from "./ChessBoard";
+import { GameChat } from "./GameChat";
 import { formatClock, timeControlLabel } from "./timeControls";
 import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
-import type { Color, RoomState } from "./types";
+import type { ChatMessage, Color, RoomState } from "./types";
 import "./GameRoom.css";
 
 function useLiveClocks(state: RoomState): { w: number; b: number } {
@@ -39,6 +40,8 @@ interface Props {
   onDeclineDraw: () => void;
   onRematch: () => void;
   onLeave: () => void;
+  chatMessages: ChatMessage[];
+  onSendChat: (text: string) => void;
 }
 
 export function GameRoom({
@@ -53,6 +56,8 @@ export function GameRoom({
   onDeclineDraw,
   onRematch,
   onLeave,
+  chatMessages,
+  onSendChat,
 }: Props) {
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [muted, setMutedUi] = useState(() => isMuted());
@@ -284,6 +289,12 @@ export function GameRoom({
             present={!!white}
             clockMs={clocks.w}
             showClock={state.status !== "waiting"}
+          />
+          <GameChat
+            messages={chatMessages}
+            myColor={myColor}
+            disabled={!connected}
+            onSend={onSendChat}
           />
         </aside>
       </div>
