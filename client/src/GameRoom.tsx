@@ -274,8 +274,38 @@ export function GameRoom({
         </div>
       )}
 
-      <div className="game-layout">
-        <aside className="side-panel top-panel">
+      <div className={`game-layout ${videoAvailable ? "with-video" : ""}`}>
+        {videoAvailable && (
+          <aside className="video-rail">
+            <VideoCall
+              available={videoAvailable}
+              status={video.status}
+              error={video.error}
+              incomingName={video.incomingName}
+              localStream={video.localStream}
+              remoteStream={video.remoteStream}
+              micOn={video.micOn}
+              camOn={video.camOn}
+              onStart={() => void video.startCall()}
+              onAccept={() => void video.acceptCall()}
+              onDecline={video.declineCall}
+              onHangup={video.hangup}
+              onToggleMic={video.toggleMic}
+              onToggleCam={video.toggleCam}
+            />
+          </aside>
+        )}
+
+        <main className="board-panel">
+          <ChessBoard
+            state={state}
+            myColor={myColor}
+            isSpectator={isSpectator}
+            onMove={onMove}
+          />
+        </main>
+
+        <aside className="side-panel info-panel">
           <PlayerCard
             label="Black"
             name={black?.name || "Waiting…"}
@@ -287,18 +317,6 @@ export function GameRoom({
             showClock={state.status !== "waiting"}
           />
           <MoveList pairs={movePairs} endRef={movesEndRef} />
-        </aside>
-
-        <main className="board-panel">
-          <ChessBoard
-            state={state}
-            myColor={myColor}
-            isSpectator={isSpectator}
-            onMove={onMove}
-          />
-        </main>
-
-        <aside className="side-panel bottom-panel">
           <PlayerCard
             label="White"
             name={white?.name || "Waiting…"}
@@ -308,22 +326,6 @@ export function GameRoom({
             present={!!white}
             clockMs={clocks.w}
             showClock={state.status !== "waiting"}
-          />
-          <VideoCall
-            available={videoAvailable}
-            status={video.status}
-            error={video.error}
-            incomingName={video.incomingName}
-            localStream={video.localStream}
-            remoteStream={video.remoteStream}
-            micOn={video.micOn}
-            camOn={video.camOn}
-            onStart={() => void video.startCall()}
-            onAccept={() => void video.acceptCall()}
-            onDecline={video.declineCall}
-            onHangup={video.hangup}
-            onToggleMic={video.toggleMic}
-            onToggleCam={video.toggleCam}
           />
           <GameChat
             messages={chatMessages}

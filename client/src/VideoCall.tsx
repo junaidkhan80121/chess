@@ -25,12 +25,14 @@ function VideoTile({
   label,
   mirror,
   blank,
+  badge,
 }: {
   stream: MediaStream | null;
   muted?: boolean;
   label: string;
   mirror?: boolean;
   blank?: boolean;
+  badge?: string | null;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
 
@@ -45,6 +47,7 @@ function VideoTile({
       <video ref={ref} autoPlay playsInline muted={muted} className={mirror ? "mirror" : ""} />
       {(blank || !stream) && <span className="video-placeholder">{label}</span>}
       <span className="video-label">{label}</span>
+      {badge && <span className="video-badge">{badge}</span>}
     </div>
   );
 }
@@ -69,11 +72,17 @@ export function VideoCall({
 
   const inCall = status === "calling" || status === "connecting" || status === "connected";
   const showStage = inCall || status === "ringing";
+  const localBadge = [
+    !micOn ? "Muted" : null,
+    !camOn ? "Camera off" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <section className="video-call" aria-label="Video call">
+    <section className={`video-call ${inCall || status === "ringing" ? "expanded" : ""}`} aria-label="Video call">
       <div className="video-call-header">
-        <span className="video-call-title">Video</span>
+        <span className="video-call-title">Video call</span>
         <span className={`video-call-status status-${status}`}>
           {status === "idle" && "Ready"}
           {status === "calling" && "Calling…"}
@@ -102,17 +111,14 @@ export function VideoCall({
 
       {showStage && status !== "ringing" && (
         <div className="video-stage">
-          <VideoTile
-            stream={remoteStream}
-            label="Opponent"
-            blank={!remoteStream}
-          />
+          <VideoTile stream={remoteStream} label="Opponent" blank={!remoteStream} />
           <VideoTile
             stream={localStream}
             label="You"
             muted
             mirror
             blank={!localStream || !camOn}
+            badge={localBadge || null}
           />
         </div>
       )}
@@ -128,22 +134,24 @@ export function VideoCall({
           <>
             <button
               type="button"
-              className={`video-btn icon ${micOn ? "" : "off"}`}
+              className={`video-btn toggle ${micOn ? "" : "off"}`}
               onClick={onToggleMic}
-              title={micOn ? "Mute mic" : "Unmute mic"}
+              aria-pressed={!micOn}
+              title={micOn ? "Mute microphone" : "Unmute microphone"}
             >
-              {micOn ? "Mic" : "Muted"}
+              {micOn ? "Mute mic" : "Unmute mic"}
             </button>
             <button
               type="button"
-              className={`video-btn icon ${camOn ? "" : "off"}`}
+              className={`video-btn toggle ${camOn ? "" : "off"}`}
               onClick={onToggleCam}
-              title={camOn ? "Hide camera" : "Show camera"}
+              aria-pressed={!camOn}
+              title={camOn ? "Turn camera off" : "Turn camera on"}
             >
-              {camOn ? "Cam" : "Cam off"}
+              {camOn ? "Close camera" : "Open camera"}
             </button>
             <button type="button" className="video-btn hangup" onClick={onHangup}>
-              End
+              End call
             </button>
           </>
         )}

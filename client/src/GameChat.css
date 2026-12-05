@@ -171,13 +171,18 @@
   cursor: not-allowed;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 900px) {
   .game-chat {
-    width: min(280px, 100%);
+    width: 100%;
     margin: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
 
   .chat-messages {
-    max-height: 220px;
+    max-height: min(22vh, 180px);
+    flex: 1;
   }
 }
