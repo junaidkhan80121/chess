@@ -9,6 +9,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - **Play vs AI** (easy / medium / hard) or create/join multiplayer rooms
 - Move / capture / check / game-end **sounds** (mute toggle in-game)
 - In-game **chat** between players (quick messages + free text; spectators can chat too)
+- **WebRTC video call** between seated players (Socket.IO signaling; Start call / Accept; mic & camera toggles). Needs camera/mic permission; HTTPS (or localhost) required.
 - Create or join rooms with a 6-character code (or shareable `?code=` link)
 - Reconnect with a 90s grace period if a player drops; game pauses while they are offline
 - Move history, draw offers, and mutual rematch

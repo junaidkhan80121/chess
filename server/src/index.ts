@@ -614,6 +614,62 @@ io.on("connection", (socket: Socket) => {
   );
 
   socket.on(
+    "webrtc",
+    (
+      payload: {
+        type?: string;
+        sdp?: unknown;
+        candidate?: unknown;
+      },
+      ack?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      const roomId = socket.data.roomId as string | undefined;
+      if (!roomId) {
+        ack?.({ ok: false, error: "Not in a room" });
+        return;
+      }
+      const room = rooms.get(roomId);
+      if (!room) {
+        ack?.({ ok: false, error: "Room not found" });
+        return;
+      }
+      if (room.vsAi) {
+        ack?.({ ok: false, error: "Video call unavailable vs AI" });
+        return;
+      }
+
+      const player = findPlayer(room, socket.id);
+      if (!player || player.isBot) {
+        ack?.({ ok: false, error: "Only seated players can call" });
+        return;
+      }
+
+      const peer = room.players.find(
+        (p) => !p.isBot && p.color !== player.color && p.connected && !p.id.startsWith("disconnected:")
+      );
+      if (!peer) {
+        ack?.({ ok: false, error: "Opponent not connected" });
+        return;
+      }
+
+      const type = typeof payload?.type === "string" ? payload.type : "";
+      if (!["invite", "accept", "decline", "hangup", "offer", "answer", "ice"].includes(type)) {
+        ack?.({ ok: false, error: "Invalid signal" });
+        return;
+      }
+
+      io.to(peer.id).emit("webrtc", {
+        type,
+        sdp: payload.sdp,
+        candidate: payload.candidate,
+        from: player.color,
+        fromName: player.name,
+      });
+      ack?.({ ok: true });
+    }
+  );
+
+  socket.on(
     "chat-send",
     (
       payload: { text?: string },

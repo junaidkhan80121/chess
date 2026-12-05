@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { Socket } from "socket.io-client";
 import { ChessBoard } from "./ChessBoard";
 import { GameChat } from "./GameChat";
+import { VideoCall } from "./VideoCall";
 import { formatClock, timeControlLabel } from "./timeControls";
 import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
+import { useVideoCall } from "./useVideoCall";
 import type { ChatMessage, Color, RoomState } from "./types";
 import "./GameRoom.css";
 
@@ -42,6 +45,7 @@ interface Props {
   onLeave: () => void;
   chatMessages: ChatMessage[];
   onSendChat: (text: string) => void;
+  socket: Socket | null;
 }
 
 export function GameRoom({
@@ -58,6 +62,7 @@ export function GameRoom({
   onLeave,
   chatMessages,
   onSendChat,
+  socket,
 }: Props) {
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [muted, setMutedUi] = useState(() => isMuted());
@@ -66,6 +71,20 @@ export function GameRoom({
   const lowTickRef = useRef(false);
   const clocks = useLiveClocks(state);
   const tcLabel = timeControlLabel(state.timeControlMin ?? 10, state.incrementSec ?? 0);
+
+  const opponent = state.players.find((p) => p.color !== myColor);
+  const videoAvailable =
+    !isSpectator &&
+    !state.vsAi &&
+    !!myColor &&
+    state.players.filter((p) => p.color === "w" || p.color === "b").length >= 2;
+
+  const video = useVideoCall({
+    socket,
+    enabled: videoAvailable && connected,
+    opponentOnline: !!opponent?.connected,
+    myColor,
+  });
 
   useEffect(() => {
     movesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -289,6 +308,22 @@ export function GameRoom({
             present={!!white}
             clockMs={clocks.w}
             showClock={state.status !== "waiting"}
+          />
+          <VideoCall
+            available={videoAvailable}
+            status={video.status}
+            error={video.error}
+            incomingName={video.incomingName}
+            localStream={video.localStream}
+            remoteStream={video.remoteStream}
+            micOn={video.micOn}
+            camOn={video.camOn}
+            onStart={() => void video.startCall()}
+            onAccept={() => void video.acceptCall()}
+            onDecline={video.declineCall}
+            onHangup={video.hangup}
+            onToggleMic={video.toggleMic}
+            onToggleCam={video.toggleCam}
           />
           <GameChat
             messages={chatMessages}

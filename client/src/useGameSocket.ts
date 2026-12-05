@@ -48,6 +48,7 @@ function clearSeat(roomId: string) {
 
 export function useGameSocket() {
   const socketRef = useRef<Socket | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [myColor, setMyColor] = useState<Color | null>(null);
@@ -132,6 +133,7 @@ export function useGameSocket() {
       autoConnect: true,
     });
     socketRef.current = socket;
+    setSocket(socket);
     if (import.meta.env.DEV) {
       (window as unknown as { __chessSocket?: Socket }).__chessSocket = socket;
     }
@@ -140,6 +142,7 @@ export function useGameSocket() {
     return () => {
       socket.disconnect();
       socketRef.current = null;
+      setSocket(null);
     };
   }, [attachHandlers]);
 
@@ -268,6 +271,7 @@ export function useGameSocket() {
   }, []);
 
   return {
+    socket,
     connected,
     roomState,
     myColor,

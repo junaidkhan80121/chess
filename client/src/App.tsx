@@ -11,6 +11,7 @@ function readInviteCode(): string | undefined {
 export default function App() {
   const [inviteCode, setInviteCode] = useState<string | undefined>(readInviteCode);
   const {
+    socket,
     connected,
     roomState,
     myColor,
@@ -72,6 +73,7 @@ export default function App() {
       onLeave={handleLeave}
       chatMessages={chatMessages}
       onSendChat={sendChat}
+      socket={socket}
     />
   );
 }
