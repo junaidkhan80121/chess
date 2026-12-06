@@ -2,6 +2,69 @@
   position: relative;
   width: min(92vw, 78vh, 760px);
   aspect-ratio: 1;
+  --sq-light: #d4b896;
+  --sq-dark: #6b4f35;
+  --sq-light-sheen: rgba(255, 255, 255, 0.08);
+  --sq-dark-sheen: rgba(255, 255, 255, 0.04);
+  --board-frame: #3d2e22;
+  --board-outer: #1a1510;
+  --coord-on-light: #6b4f35;
+  --coord-on-dark: #d4b896;
+}
+
+.board-wrap[data-theme="emerald"] {
+  --sq-light: #e8efd8;
+  --sq-dark: #4a7c59;
+  --sq-light-sheen: rgba(255, 255, 255, 0.12);
+  --sq-dark-sheen: rgba(255, 255, 255, 0.06);
+  --board-frame: #2f4a38;
+  --board-outer: #142018;
+  --coord-on-light: #3d5c45;
+  --coord-on-dark: #dce8cc;
+}
+
+.board-wrap[data-theme="midnight"] {
+  --sq-light: #c5d0e0;
+  --sq-dark: #3a4a6b;
+  --sq-light-sheen: rgba(255, 255, 255, 0.1);
+  --sq-dark-sheen: rgba(255, 255, 255, 0.05);
+  --board-frame: #2a3548;
+  --board-outer: #0e1218;
+  --coord-on-light: #3a4a6b;
+  --coord-on-dark: #c5d0e0;
+}
+
+.board-wrap[data-theme="ivory"] {
+  --sq-light: #f3efe6;
+  --sq-dark: #b7a48a;
+  --sq-light-sheen: rgba(255, 255, 255, 0.15);
+  --sq-dark-sheen: rgba(0, 0, 0, 0.04);
+  --board-frame: #8a7a64;
+  --board-outer: #2a241c;
+  --coord-on-light: #8a7a64;
+  --coord-on-dark: #f3efe6;
+}
+
+.board-wrap[data-theme="rosewood"] {
+  --sq-light: #e8cfc0;
+  --sq-dark: #7a3a3a;
+  --sq-light-sheen: rgba(255, 255, 255, 0.1);
+  --sq-dark-sheen: rgba(255, 255, 255, 0.05);
+  --board-frame: #4a2424;
+  --board-outer: #180e0e;
+  --coord-on-light: #7a3a3a;
+  --coord-on-dark: #e8cfc0;
+}
+
+.board-wrap[data-theme="slate"] {
+  --sq-light: #d8dde3;
+  --sq-dark: #5a6570;
+  --sq-light-sheen: rgba(255, 255, 255, 0.12);
+  --sq-dark-sheen: rgba(255, 255, 255, 0.05);
+  --board-frame: #3d454d;
+  --board-outer: #121518;
+  --coord-on-light: #5a6570;
+  --coord-on-dark: #d8dde3;
 }
 
 .board {
@@ -13,10 +76,10 @@
   border-radius: 6px;
   overflow: hidden;
   box-shadow:
-    0 0 0 3px #3d2e22,
-    0 0 0 8px #1a1510,
+    0 0 0 3px var(--board-frame),
+    0 0 0 8px var(--board-outer),
     0 24px 48px rgba(0, 0, 0, 0.45);
-  background: #1a1510;
+  background: var(--board-outer);
   container-type: inline-size;
 }
 
@@ -39,14 +102,14 @@
 
 .square.light {
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.08), transparent 50%),
-    #d4b896;
+    linear-gradient(145deg, var(--sq-light-sheen), transparent 50%),
+    var(--sq-light);
 }
 
 .square.dark {
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.04), transparent 45%),
-    #6b4f35;
+    linear-gradient(145deg, var(--sq-dark-sheen), transparent 45%),
+    var(--sq-dark);
 }
 
 .square.selected {
@@ -333,11 +396,11 @@
 }
 
 .square.light .coord {
-  color: #6b4f35;
+  color: var(--coord-on-light);
 }
 
 .square.dark .coord {
-  color: #d4b896;
+  color: var(--coord-on-dark);
 }
 
 .promo-modal {

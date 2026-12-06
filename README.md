@@ -13,6 +13,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Create or join rooms with a 6-character code (or shareable `?code=` link)
 - Reconnect with a 90s grace period if a player drops; game pauses while they are offline
 - Move history, draw offers, and mutual rematch
+- Board themes: Walnut, Emerald, Midnight, Ivory, Rosewood, Slate (saved locally)
 - Drag-and-drop or click to move
 - On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync

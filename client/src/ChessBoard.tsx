@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import { ChessPiece, pieceLabel } from "./pieces";
+import type { BoardThemeId } from "./boardThemes";
 import type { Color, RoomState } from "./types";
 import "./ChessBoard.css";
 
@@ -9,6 +10,7 @@ interface Props {
   myColor: Color | null;
   isSpectator: boolean;
   onMove: (from: string, to: string, promotion?: string) => Promise<{ ok: boolean }>;
+  theme?: BoardThemeId;
 }
 
 type PieceType = "k" | "q" | "r" | "b" | "n" | "p";
@@ -23,7 +25,7 @@ function squareColor(file: number, rank: number): "light" | "dark" {
   return (file + rank) % 2 === 0 ? "dark" : "light";
 }
 
-export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
+export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnut" }: Props) {
   const boardRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{
@@ -238,7 +240,7 @@ export function ChessBoard({ state, myColor, isSpectator, onMove }: Props) {
   }
 
   return (
-    <div className="board-wrap">
+    <div className="board-wrap" data-theme={theme}>
       <div
         ref={boardRef}
         className={`board ${orientation === "b" ? "flipped" : ""}`}

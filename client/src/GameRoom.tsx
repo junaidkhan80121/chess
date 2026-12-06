@@ -3,6 +3,12 @@ import type { Socket } from "socket.io-client";
 import { ChessBoard } from "./ChessBoard";
 import { GameChat } from "./GameChat";
 import { VideoCall } from "./VideoCall";
+import {
+  BOARD_THEMES,
+  loadBoardTheme,
+  saveBoardTheme,
+  type BoardThemeId,
+} from "./boardThemes";
 import { formatClock, timeControlLabel } from "./timeControls";
 import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
 import { useVideoCall } from "./useVideoCall";
@@ -66,6 +72,7 @@ export function GameRoom({
 }: Props) {
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [muted, setMutedUi] = useState(() => isMuted());
+  const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => loadBoardTheme());
   const movesEndRef = useRef<HTMLLIElement | null>(null);
   const soundKeyRef = useRef<string | null>(null);
   const lowTickRef = useRef(false);
@@ -233,6 +240,24 @@ export function GameRoom({
               </button>
             </div>
           )}
+          <label className="room-chip theme-chip" title="Board theme">
+            <span>Theme</span>
+            <select
+              value={boardTheme}
+              onChange={(e) => {
+                const next = e.target.value as BoardThemeId;
+                setBoardTheme(next);
+                saveBoardTheme(next);
+              }}
+              aria-label="Board theme"
+            >
+              {BOARD_THEMES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <button
           type="button"
@@ -302,6 +327,7 @@ export function GameRoom({
             myColor={myColor}
             isSpectator={isSpectator}
             onMove={onMove}
+            theme={boardTheme}
           />
         </main>
 

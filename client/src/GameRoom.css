@@ -103,6 +103,27 @@
   letter-spacing: 0.04em;
 }
 
+.theme-chip {
+  gap: 0.4rem;
+}
+
+.theme-chip select {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cream);
+  background: rgba(10, 8, 6, 0.55);
+  border: 1px solid rgba(201, 162, 39, 0.3);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.theme-chip select:focus {
+  border-color: var(--gold);
+}
+
 .room-chip button,
 .leave-btn,
 .ghost-btn {
