@@ -14,7 +14,7 @@ const STORAGE_KEY = "blade-chess-board-theme";
 export function loadBoardTheme(): BoardThemeId {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (BOARD_THEMES.some((t) => t.id === saved)) return saved as BoardThemeId;
-  return "walnut";
+  return "slate";
 }
 
 export function saveBoardTheme(id: BoardThemeId) {

@@ -76,9 +76,9 @@
   border-radius: 6px;
   overflow: hidden;
   box-shadow:
-    0 0 0 3px var(--board-frame),
-    0 0 0 8px var(--board-outer),
-    0 24px 48px rgba(0, 0, 0, 0.45);
+    0 0 0 2px var(--board-frame),
+    0 0 0 6px var(--board-outer),
+    0 12px 28px rgba(15, 23, 42, 0.18);
   background: var(--board-outer);
   container-type: inline-size;
 }
@@ -113,13 +113,13 @@
 }
 
 .square.selected {
-  box-shadow: inset 0 0 0 3px rgba(201, 162, 39, 0.95);
-  filter: brightness(1.08);
+  box-shadow: inset 0 0 0 3px rgba(15, 118, 110, 0.95);
+  filter: brightness(1.05);
 }
 
 .square.drag-over {
-  box-shadow: inset 0 0 0 3px rgba(201, 162, 39, 0.85);
-  filter: brightness(1.1);
+  box-shadow: inset 0 0 0 3px rgba(13, 148, 136, 0.9);
+  filter: brightness(1.06);
 }
 
 .piece[draggable="true"] {
@@ -132,13 +132,13 @@
 }
 
 .square.last-move {
-  box-shadow: inset 0 0 0 100px rgba(201, 162, 39, 0.22);
+  box-shadow: inset 0 0 0 100px rgba(15, 118, 110, 0.22);
 }
 
 .square.selected.last-move {
   box-shadow:
-    inset 0 0 0 3px rgba(201, 162, 39, 0.95),
-    inset 0 0 0 100px rgba(201, 162, 39, 0.18);
+    inset 0 0 0 3px rgba(15, 118, 110, 0.95),
+    inset 0 0 0 100px rgba(15, 118, 110, 0.16);
 }
 
 .square.legal .dot {
@@ -279,8 +279,8 @@
   margin: -5px 0 0 -2px;
   z-index: 3;
   border-radius: 50%;
-  background: linear-gradient(180deg, #fff6d0, #c9a227);
-  box-shadow: 0 0 6px #e0c35a;
+  background: linear-gradient(180deg, #ccfbf1, #0f766e);
+  box-shadow: 0 0 6px rgba(15, 118, 110, 0.45);
   opacity: 0;
   animation: fx-spark 0.55s cubic-bezier(0.1, 0.7, 0.3, 1) calc(0.25s + var(--delay)) forwards;
 }
@@ -439,9 +439,10 @@
 .promo-modal p {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.5rem;
-  color: var(--gold);
-  letter-spacing: 0.08em;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.02em;
 }
 
 .promo-options {
@@ -452,17 +453,18 @@
 .promo-btn {
   width: 64px;
   height: 64px;
-  border: 1px solid rgba(201, 162, 39, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 8px;
-  background: #2a2118;
+  background: rgba(255, 255, 255, 0.1);
   cursor: pointer;
   padding: 6px;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .promo-btn:hover {
-  transform: translateY(-3px);
-  border-color: var(--gold);
+  transform: translateY(-2px);
+  border-color: #5eead4;
+  background: rgba(15, 118, 110, 0.35);
 }
 
 .promo-btn svg {
@@ -473,8 +475,7 @@
 .promo-cancel {
   border: none;
   background: transparent;
-  color: var(--cream-muted);
-  font-family: var(--font-body);
+  color: #cbd5e1;
   font-size: 0.85rem;
   cursor: pointer;
   letter-spacing: 0.08em;
@@ -482,7 +483,7 @@
 }
 
 .promo-cancel:hover {
-  color: var(--cream);
+  color: #fff;
 }
 
 @media (hover: hover) {

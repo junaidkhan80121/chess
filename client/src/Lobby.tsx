@@ -101,10 +101,10 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
       <div className="lobby-grid" aria-hidden />
 
       <header className="lobby-hero">
-        <p className="lobby-eyebrow">Multiplayer · AI · Clocks · Combat</p>
+        <p className="lobby-eyebrow">Online chess</p>
         <h1 className="lobby-brand">Blade Chess</h1>
         <p className="lobby-tagline">
-          Pick a clock, challenge a friend or the bot, and fight for every square.
+          Play a friend, join with a room code, or practice against the bot.
         </p>
       </header>
 
@@ -144,7 +144,7 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Commander"
+            placeholder="Your name"
             maxLength={20}
             autoComplete="nickname"
           />
