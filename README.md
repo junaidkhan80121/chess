@@ -14,6 +14,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Reconnect with a 90s grace period if a player drops; game pauses while they are offline
 - Move history, draw offers, and mutual rematch
 - Board themes: Walnut, Emerald, Midnight, Ivory, Rosewood, Slate (saved locally)
+- Flip board, copy PGN, and pre-moves (queue a move on opponent’s turn)
 - Drag-and-drop or click to move
 - On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync

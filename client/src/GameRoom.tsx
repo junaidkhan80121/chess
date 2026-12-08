@@ -9,6 +9,7 @@ import {
   saveBoardTheme,
   type BoardThemeId,
 } from "./boardThemes";
+import { buildPgn } from "./pgn";
 import { formatClock, timeControlLabel } from "./timeControls";
 import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
 import { useVideoCall } from "./useVideoCall";
@@ -70,9 +71,10 @@ export function GameRoom({
   onSendChat,
   socket,
 }: Props) {
-  const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const [copied, setCopied] = useState<"code" | "link" | "pgn" | null>(null);
   const [muted, setMutedUi] = useState(() => isMuted());
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => loadBoardTheme());
+  const [flipped, setFlipped] = useState(false);
   const movesEndRef = useRef<HTMLLIElement | null>(null);
   const soundKeyRef = useRef<string | null>(null);
   const lowTickRef = useRef(false);
@@ -170,8 +172,24 @@ export function GameRoom({
     }
   }
 
+  async function copyPgn() {
+    try {
+      await navigator.clipboard.writeText(buildPgn(state));
+      setCopied("pgn");
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      /* ignore */
+    }
+  }
+
   const white = state.players.find((p) => p.color === "w");
   const black = state.players.find((p) => p.color === "b");
+  const boardOrientation: Color = (() => {
+    const base: Color = myColor || "w";
+    if (!flipped) return base;
+    return base === "w" ? "b" : "w";
+  })();
+  const topIsBlack = boardOrientation === "w";
   const youLabel = isSpectator
     ? "Spectating"
     : myColor === "w"
@@ -328,29 +346,38 @@ export function GameRoom({
             isSpectator={isSpectator}
             onMove={onMove}
             theme={boardTheme}
+            orientation={boardOrientation}
           />
         </main>
 
         <aside className="side-panel info-panel">
           <PlayerCard
-            label="Black"
-            name={black?.name || "Waiting…"}
-            active={state.status === "playing" && !state.paused && state.turn === "b"}
-            you={myColor === "b"}
-            connected={black?.connected ?? false}
-            present={!!black}
-            clockMs={clocks.b}
+            label={topIsBlack ? "Black" : "White"}
+            name={(topIsBlack ? black : white)?.name || "Waiting…"}
+            active={
+              state.status === "playing" &&
+              !state.paused &&
+              state.turn === (topIsBlack ? "b" : "w")
+            }
+            you={myColor === (topIsBlack ? "b" : "w")}
+            connected={(topIsBlack ? black : white)?.connected ?? false}
+            present={!!(topIsBlack ? black : white)}
+            clockMs={topIsBlack ? clocks.b : clocks.w}
             showClock={state.status !== "waiting"}
           />
           <MoveList pairs={movePairs} endRef={movesEndRef} />
           <PlayerCard
-            label="White"
-            name={white?.name || "Waiting…"}
-            active={state.status === "playing" && !state.paused && state.turn === "w"}
-            you={myColor === "w"}
-            connected={white?.connected ?? false}
-            present={!!white}
-            clockMs={clocks.w}
+            label={topIsBlack ? "White" : "Black"}
+            name={(topIsBlack ? white : black)?.name || "Waiting…"}
+            active={
+              state.status === "playing" &&
+              !state.paused &&
+              state.turn === (topIsBlack ? "w" : "b")
+            }
+            you={myColor === (topIsBlack ? "w" : "b")}
+            connected={(topIsBlack ? white : black)?.connected ?? false}
+            present={!!(topIsBlack ? white : black)}
+            clockMs={topIsBlack ? clocks.w : clocks.b}
             showClock={state.status !== "waiting"}
           />
           <GameChat
@@ -377,6 +404,24 @@ export function GameRoom({
         </div>
 
         <div className="game-actions">
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => setFlipped((v) => !v)}
+            aria-pressed={flipped}
+            title="Flip board"
+          >
+            Flip board
+          </button>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => void copyPgn()}
+            disabled={state.moves.length === 0}
+            title="Copy PGN"
+          >
+            {copied === "pgn" ? "PGN copied" : "Copy PGN"}
+          </button>
           {!isSpectator && state.status === "playing" && !state.paused && (
             <>
               <button

@@ -11,9 +11,16 @@ interface Props {
   isSpectator: boolean;
   onMove: (from: string, to: string, promotion?: string) => Promise<{ ok: boolean }>;
   theme?: BoardThemeId;
+  orientation?: Color;
 }
 
 type PieceType = "k" | "q" | "r" | "b" | "n" | "p";
+
+interface Premovement {
+  from: string;
+  to: string;
+  promotion?: string;
+}
 
 const SPARKS = Array.from({ length: 12 }, (_, i) => ({
   angle: i * 30 + ((i * 17) % 13),
@@ -25,18 +32,36 @@ function squareColor(file: number, rank: number): "light" | "dark" {
   return (file + rank) % 2 === 0 ? "dark" : "light";
 }
 
-export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnut" }: Props) {
+/** FEN with side-to-move forced to `color` so we can generate that side's moves. */
+function fenForSide(fen: string, color: Color): string {
+  const parts = fen.split(" ");
+  if (parts.length < 2) return fen;
+  parts[1] = color;
+  return parts.join(" ");
+}
+
+export function ChessBoard({
+  state,
+  myColor,
+  isSpectator,
+  onMove,
+  theme = "walnut",
+  orientation: orientationProp,
+}: Props) {
   const boardRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{
     from: string;
     to: string;
+    asPremovement?: boolean;
   } | null>(null);
   const [moving, setMoving] = useState(false);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [premove, setPremovement] = useState<Premovement | null>(null);
+  const submittingPremovement = useRef(false);
 
   const chess = useMemo(() => new Chess(state.fen), [state.fen]);
-  const orientation: Color = myColor || "w";
+  const orientation: Color = orientationProp || myColor || "w";
 
   const ranks = orientation === "w" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
   const files =
@@ -44,18 +69,39 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
       ? ["a", "b", "c", "d", "e", "f", "g", "h"]
       : ["h", "g", "f", "e", "d", "c", "b", "a"];
 
-  const legalTargets = useMemo(() => {
-    if (!selected) return new Set<string>();
-    const moves = chess.moves({ square: selected as Square, verbose: true });
-    return new Set(moves.map((m) => m.to));
-  }, [chess, selected]);
-
-  const canInteract =
+  const myTurn = !!myColor && myColor === state.turn;
+  const canMoveNow =
     !isSpectator &&
     !moving &&
     state.status === "playing" &&
     !state.paused &&
-    myColor === state.turn;
+    myTurn;
+
+  const canPremovement =
+    !isSpectator &&
+    !moving &&
+    state.status === "playing" &&
+    !state.paused &&
+    !!myColor &&
+    !myTurn;
+
+  const canSelect = canMoveNow || canPremovement;
+
+  const moveChess = useMemo(() => {
+    if (!myColor) return chess;
+    if (canMoveNow) return chess;
+    try {
+      return new Chess(fenForSide(state.fen, myColor));
+    } catch {
+      return chess;
+    }
+  }, [chess, canMoveNow, myColor, state.fen]);
+
+  const legalTargets = useMemo(() => {
+    if (!selected) return new Set<string>();
+    const moves = moveChess.moves({ square: selected as Square, verbose: true });
+    return new Set(moves.map((m) => m.to));
+  }, [moveChess, selected]);
 
   const boardMap = useMemo(() => {
     const map = new Map<string, { type: PieceType; color: Color }>();
@@ -69,10 +115,54 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
     return map;
   }, [chess]);
 
+  useEffect(() => {
+    setPremovement(null);
+    setSelected(null);
+    setPendingPromotion(null);
+    submittingPremovement.current = false;
+  }, [state.roomId]);
+
+  useEffect(() => {
+    if (state.status !== "playing" || state.paused) {
+      setPremovement(null);
+      setSelected(null);
+      setPendingPromotion(null);
+    }
+  }, [state.status, state.paused]);
+
+  // Fire queued premove when it becomes our turn
+  useEffect(() => {
+    if (!premove || !canMoveNow || moving || submittingPremovement.current) return;
+
+    const legal = chess
+      .moves({ square: premove.from as Square, verbose: true })
+      .some(
+        (m) =>
+          m.to === premove.to &&
+          (!premove.promotion || m.promotion === premove.promotion)
+      );
+
+    if (!legal) {
+      setPremovement(null);
+      return;
+    }
+
+    const queued = premove;
+    submittingPremovement.current = true;
+    setPremovement(null);
+    setSelected(null);
+    setMoving(true);
+    void onMove(queued.from, queued.to, queued.promotion).finally(() => {
+      setMoving(false);
+      submittingPremovement.current = false;
+    });
+  }, [premove, canMoveNow, moving, chess, onMove, state.fen]);
+
   async function attemptMove(from: string, to: string, promotion?: string) {
     setMoving(true);
     setSelected(null);
     setDragOver(null);
+    setPremovement(null);
     try {
       await onMove(from, to, promotion);
     } finally {
@@ -81,7 +171,14 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
     }
   }
 
-  function tryMoveOrPromo(from: string, to: string) {
+  function queuePremovement(from: string, to: string, promotion?: string) {
+    setPremovement({ from, to, promotion });
+    setSelected(null);
+    setPendingPromotion(null);
+    setDragOver(null);
+  }
+
+  function tryMoveOrPromo(from: string, to: string, asPremovement: boolean) {
     const movingPiece = boardMap.get(from);
     const isPromo =
       movingPiece?.type === "p" &&
@@ -90,15 +187,24 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
 
     if (isPromo) {
       setSelected(from);
-      setPendingPromotion({ from, to });
+      setPendingPromotion({ from, to, asPremovement });
       return;
     }
 
-    void attemptMove(from, to);
+    if (asPremovement) queuePremovement(from, to);
+    else void attemptMove(from, to);
   }
 
   function handleSquareClick(sq: string) {
-    if (!canInteract || pendingPromotion) return;
+    if (!canSelect || pendingPromotion) return;
+
+    // Cancel premove by clicking again while waiting
+    if (canPremovement && premove && !selected) {
+      if (sq === premove.from || sq === premove.to) {
+        setPremovement(null);
+        return;
+      }
+    }
 
     const piece = boardMap.get(sq);
 
@@ -109,7 +215,7 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
       }
 
       if (legalTargets.has(sq)) {
-        tryMoveOrPromo(selected, sq);
+        tryMoveOrPromo(selected, sq, canPremovement);
         return;
       }
 
@@ -128,7 +234,7 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
   }
 
   function onPieceDragStart(e: DragEvent, sq: string) {
-    if (!canInteract || pendingPromotion) {
+    if (!canSelect || pendingPromotion) {
       e.preventDefault();
       return;
     }
@@ -153,10 +259,10 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
     e.preventDefault();
     const from = e.dataTransfer.getData("text/plain") || selected;
     setDragOver(null);
-    if (!from || !canInteract) return;
-    const moves = chess.moves({ square: from as Square, verbose: true });
+    if (!from || !canSelect) return;
+    const moves = moveChess.moves({ square: from as Square, verbose: true });
     if (!moves.some((m) => m.to === sq)) return;
-    tryMoveOrPromo(from, sq);
+    tryMoveOrPromo(from, sq, canPremovement);
   }
 
   const lastMove = state.lastMove;
@@ -234,7 +340,8 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
     const parts = [sq];
     if (piece) parts.push(pieceLabel(piece.type, piece.color));
     if (selected === sq) parts.push("selected");
-    if (legalTargets.has(sq)) parts.push(piece ? "capture" : "legal move");
+    if (legalTargets.has(sq)) parts.push(piece ? "capture" : canPremovement ? "premove" : "legal move");
+    if (premove && (sq === premove.from || sq === premove.to)) parts.push("queued premove");
     if (checkedKingSquare === sq) parts.push("in check");
     return parts.join(", ");
   }
@@ -257,9 +364,10 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
             const isLast = sq === lastFrom || sq === lastTo;
             const isCaptureTarget = isTarget && !!piece;
             const slide = piece ? slides.get(sq) : undefined;
-            const isMovable = canInteract && piece?.color === myColor;
+            const isMovable = canSelect && piece?.color === myColor;
             const showGhost = ghost && ghost.square === sq;
             const showFx = isCaptureFx && (sq === fxSquare || (isEnPassant && sq === ghost?.square));
+            const isPremovementSq = !!premove && (sq === premove.from || sq === premove.to);
 
             return (
               <button
@@ -271,11 +379,13 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
                   isSelected && "selected",
                   isLast && "last-move",
                   isTarget && "legal",
+                  isTarget && canPremovement && "premove-target",
                   isCaptureTarget && "capture-target",
                   isMovable && "movable",
                   slide && "slide-dest",
                   checkedKingSquare === sq && "in-check",
                   dragOver === sq && "drag-over",
+                  isPremovementSq && "premove",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -283,7 +393,7 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
                 onDragOver={(e) => onSquareDragOver(e, sq)}
                 onDragLeave={() => setDragOver((cur) => (cur === sq ? null : cur))}
                 onDrop={(e) => onSquareDrop(e, sq)}
-                disabled={!canInteract && !isSpectator}
+                disabled={!canSelect && !isSpectator}
                 aria-label={ariaForSquare(sq)}
               >
                 {fi === 0 && <span className="coord rank">{rank}</span>}
@@ -358,14 +468,20 @@ export function ChessBoard({ state, myColor, isSpectator, onMove, theme = "walnu
 
       {pendingPromotion && (
         <div className="promo-modal" role="dialog" aria-label="Choose promotion piece">
-          <p>Promote pawn</p>
+          <p>{pendingPromotion.asPremovement ? "Pre-move promote" : "Promote pawn"}</p>
           <div className="promo-options">
             {(["q", "r", "b", "n"] as const).map((p) => (
               <button
                 key={p}
                 type="button"
                 className="promo-btn"
-                onClick={() => void attemptMove(pendingPromotion.from, pendingPromotion.to, p)}
+                onClick={() => {
+                  if (pendingPromotion.asPremovement) {
+                    queuePremovement(pendingPromotion.from, pendingPromotion.to, p);
+                  } else {
+                    void attemptMove(pendingPromotion.from, pendingPromotion.to, p);
+                  }
+                }}
               >
                 <ChessPiece type={p} color={myColor || "w"} />
               </button>
