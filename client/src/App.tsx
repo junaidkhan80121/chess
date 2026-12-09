@@ -23,6 +23,8 @@ export default function App() {
     resign,
     offerDraw,
     declineDraw,
+    requestTakeback,
+    declineTakeback,
     requestRematch,
     sendChat,
     leaveRoom,
@@ -69,6 +71,8 @@ export default function App() {
       onResign={resign}
       onOfferDraw={offerDraw}
       onDeclineDraw={declineDraw}
+      onRequestTakeback={requestTakeback}
+      onDeclineTakeback={declineTakeback}
       onRematch={requestRematch}
       onLeave={handleLeave}
       chatMessages={chatMessages}
