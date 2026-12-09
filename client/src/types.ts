@@ -29,6 +29,7 @@ export interface RoomState {
   moves: string[];
   inCheck: boolean;
   drawOfferFrom: Color | null;
+  takebackOfferFrom: Color | null;
   rematchVotes: Color[];
   paused: boolean;
   timeControlMin: number;
