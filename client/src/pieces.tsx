@@ -1,3 +1,4 @@
+import type { PieceSetId } from "./pieceSets";
 import type { Color } from "./types";
 
 type PieceType = "k" | "q" | "r" | "b" | "n" | "p";
@@ -6,16 +7,34 @@ interface PieceProps {
   type: PieceType;
   color: Color;
   className?: string;
+  pieceSet?: PieceSetId;
 }
 
-const stroke = (c: Color) => (c === "w" ? "#2a2118" : "#0c0a08");
-const fill = (c: Color) => (c === "w" ? "#f3ebe0" : "#1c1712");
-const accent = (c: Color) => (c === "w" ? "#c9a227" : "#8b7355");
+function palette(color: Color, set: PieceSetId) {
+  if (set === "modern") {
+    return {
+      stroke: color === "w" ? "#0f766e" : "#0f172a",
+      fill: color === "w" ? "#f8fafc" : "#1e293b",
+      accent: color === "w" ? "#14b8a6" : "#64748b",
+    };
+  }
+  if (set === "mono") {
+    return {
+      stroke: color === "w" ? "#334155" : "#0f172a",
+      fill: color === "w" ? "transparent" : "#0f172a",
+      accent: color === "w" ? "#64748b" : "#334155",
+    };
+  }
+  return {
+    stroke: color === "w" ? "#2a2118" : "#0c0a08",
+    fill: color === "w" ? "#f3ebe0" : "#1c1712",
+    accent: color === "w" ? "#c9a227" : "#8b7355",
+  };
+}
 
-export function ChessPiece({ type, color, className }: PieceProps) {
-  const s = stroke(color);
-  const f = fill(color);
-  const a = accent(color);
+export function ChessPiece({ type, color, className, pieceSet = "classic" }: PieceProps) {
+  const { stroke: s, fill: f, accent: a } = palette(color, pieceSet);
+  const mono = pieceSet === "mono";
 
   const common = {
     viewBox: "0 0 45 45",
@@ -27,7 +46,14 @@ export function ChessPiece({ type, color, className }: PieceProps) {
     case "k":
       return (
         <svg {...common}>
-          <g fill="none" fillRule="evenodd" stroke={s} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <g
+            fill="none"
+            fillRule="evenodd"
+            stroke={s}
+            strokeWidth={mono ? "1.8" : "1.5"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M22.5 11.63V6M20 8h5" stroke={a} strokeLinejoin="miter" />
             <path
               d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"
@@ -45,7 +71,13 @@ export function ChessPiece({ type, color, className }: PieceProps) {
     case "q":
       return (
         <svg {...common}>
-          <g fill={f} stroke={s} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <g
+            fill={f}
+            stroke={s}
+            strokeWidth={mono ? "1.8" : "1.5"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M8 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0zm16.5-4.5a2 2 0 1 1 4 0 2 2 0 1 1-4 0zM41 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0zM23 9a2 2 0 1 1 4 0 2 2 0 1 1-4 0zM15.5 7.5a2 2 0 1 1 4 0 2 2 0 1 1-4 0z" />
             <path
               d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"
@@ -59,7 +91,13 @@ export function ChessPiece({ type, color, className }: PieceProps) {
     case "r":
       return (
         <svg {...common}>
-          <g fill={f} stroke={s} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <g
+            fill={f}
+            stroke={s}
+            strokeWidth={mono ? "1.8" : "1.5"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5" strokeLinecap="butt" />
             <path d="M34 14l-3 3H14l-3-3" />
             <path d="M31 17v12.5H14V17" strokeLinecap="butt" strokeLinejoin="miter" />
@@ -71,7 +109,14 @@ export function ChessPiece({ type, color, className }: PieceProps) {
     case "b":
       return (
         <svg {...common}>
-          <g fill="none" fillRule="evenodd" stroke={s} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <g
+            fill="none"
+            fillRule="evenodd"
+            stroke={s}
+            strokeWidth={mono ? "1.8" : "1.5"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <g fill={f} strokeLinecap="butt">
               <path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z" />
               <path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z" />
@@ -84,16 +129,24 @@ export function ChessPiece({ type, color, className }: PieceProps) {
     case "n":
       return (
         <svg {...common}>
-          <g fill="none" fillRule="evenodd" stroke={s} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <path
-              d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"
-              fill={f}
-            />
+          <g
+            fill="none"
+            fillRule="evenodd"
+            stroke={s}
+            strokeWidth={mono ? "1.8" : "1.5"}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill={f} />
             <path
               d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"
               fill={f}
             />
-            <path d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0zm5.47-9.94a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0z" fill={s} stroke={a} />
+            <path
+              d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0zm5.47-9.94a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0z"
+              fill={s}
+              stroke={a}
+            />
           </g>
         </svg>
       );
@@ -104,7 +157,7 @@ export function ChessPiece({ type, color, className }: PieceProps) {
             d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03C15.41 27.09 11 31.58 11 39.5H34c0-7.92-4.41-12.41-7.41-13.47C28.06 24.84 29 23.03 29 21c0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z"
             fill={f}
             stroke={s}
-            strokeWidth="1.5"
+            strokeWidth={mono ? "1.8" : "1.5"}
             strokeLinecap="round"
           />
         </svg>
