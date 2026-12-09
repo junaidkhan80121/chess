@@ -163,6 +163,12 @@
   justify-content: center;
 }
 
+.board-with-eval {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .side-panel {
   width: min(92vw, 560px);
 }
