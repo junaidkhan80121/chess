@@ -240,6 +240,14 @@ export function useGameSocket() {
     socketRef.current?.emit("decline-draw");
   }, []);
 
+  const requestTakeback = useCallback(() => {
+    socketRef.current?.emit("request-takeback");
+  }, []);
+
+  const declineTakeback = useCallback(() => {
+    socketRef.current?.emit("decline-takeback");
+  }, []);
+
   const requestRematch = useCallback(() => {
     socketRef.current?.emit("request-rematch");
   }, []);
@@ -285,6 +293,8 @@ export function useGameSocket() {
     resign,
     offerDraw,
     declineDraw,
+    requestTakeback,
+    declineTakeback,
     requestRematch,
     sendChat,
     leaveRoom,
