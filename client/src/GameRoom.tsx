@@ -9,6 +9,13 @@ import {
   saveBoardTheme,
   type BoardThemeId,
 } from "./boardThemes";
+import {
+  PIECE_SETS,
+  loadPieceSet,
+  savePieceSet,
+  type PieceSetId,
+} from "./pieceSets";
+import { EvalBar } from "./EvalBar";
 import { buildPgn } from "./pgn";
 import { formatClock, timeControlLabel } from "./timeControls";
 import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
@@ -48,6 +55,8 @@ interface Props {
   onResign: () => void;
   onOfferDraw: () => void;
   onDeclineDraw: () => void;
+  onRequestTakeback: () => void;
+  onDeclineTakeback: () => void;
   onRematch: () => void;
   onLeave: () => void;
   chatMessages: ChatMessage[];
@@ -65,6 +74,8 @@ export function GameRoom({
   onResign,
   onOfferDraw,
   onDeclineDraw,
+  onRequestTakeback,
+  onDeclineTakeback,
   onRematch,
   onLeave,
   chatMessages,
@@ -74,6 +85,7 @@ export function GameRoom({
   const [copied, setCopied] = useState<"code" | "link" | "pgn" | null>(null);
   const [muted, setMutedUi] = useState(() => isMuted());
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => loadBoardTheme());
+  const [pieceSet, setPieceSet] = useState<PieceSetId>(() => loadPieceSet());
   const [flipped, setFlipped] = useState(false);
   const movesEndRef = useRef<HTMLLIElement | null>(null);
   const soundKeyRef = useRef<string | null>(null);
@@ -207,9 +219,21 @@ export function GameRoom({
     state.status === "playing";
   const myDrawOffer =
     !isSpectator && myColor && state.drawOfferFrom === myColor && state.status === "playing";
+  const incomingTakeback =
+    !isSpectator &&
+    myColor &&
+    state.takebackOfferFrom &&
+    state.takebackOfferFrom !== myColor &&
+    state.status === "playing";
+  const myTakebackOffer =
+    !isSpectator &&
+    myColor &&
+    state.takebackOfferFrom === myColor &&
+    state.status === "playing";
   const myRematchVote = myColor ? state.rematchVotes.includes(myColor) : false;
   const rematchWaiting =
     state.status === "ended" && state.rematchVotes.length === 1 && !myRematchVote;
+  const showEval = isSpectator || state.status === "ended";
 
   let statusText = "";
   if (!connected) statusText = "Reconnecting…";
@@ -276,6 +300,24 @@ export function GameRoom({
               ))}
             </select>
           </label>
+          <label className="room-chip theme-chip" title="Piece set">
+            <span>Pieces</span>
+            <select
+              value={pieceSet}
+              onChange={(e) => {
+                const next = e.target.value as PieceSetId;
+                setPieceSet(next);
+                savePieceSet(next);
+              }}
+              aria-label="Piece set"
+            >
+              {PIECE_SETS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <button
           type="button"
@@ -317,6 +359,20 @@ export function GameRoom({
         </div>
       )}
 
+      {incomingTakeback && (
+        <div className="banner draw" role="dialog" aria-label="Takeback offer">
+          <span>Opponent wants a takeback</span>
+          <div className="banner-actions">
+            <button type="button" className="ghost-btn" onClick={onRequestTakeback}>
+              Accept
+            </button>
+            <button type="button" className="ghost-btn danger" onClick={onDeclineTakeback}>
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className={`game-layout ${videoAvailable ? "with-video" : ""}`}>
         {videoAvailable && (
           <aside className="video-rail">
@@ -340,14 +396,18 @@ export function GameRoom({
         )}
 
         <main className="board-panel">
-          <ChessBoard
-            state={state}
-            myColor={myColor}
-            isSpectator={isSpectator}
-            onMove={onMove}
-            theme={boardTheme}
-            orientation={boardOrientation}
-          />
+          <div className="board-with-eval">
+            <EvalBar fen={state.fen} active={showEval} orientation={boardOrientation} />
+            <ChessBoard
+              state={state}
+              myColor={myColor}
+              isSpectator={isSpectator}
+              onMove={onMove}
+              theme={boardTheme}
+              pieceSet={pieceSet}
+              orientation={boardOrientation}
+            />
+          </div>
         </main>
 
         <aside className="side-panel info-panel">
@@ -396,6 +456,7 @@ export function GameRoom({
           </p>
           <p className="status-sub">{youLabel}</p>
           {myDrawOffer && <p className="status-sub">Draw offer sent — waiting…</p>}
+          {myTakebackOffer && <p className="status-sub">Takeback requested — waiting…</p>}
           {rematchWaiting && <p className="status-sub">Opponent wants a rematch</p>}
           {myRematchVote && state.status === "ended" && (
             <p className="status-sub">Waiting for opponent to rematch…</p>
@@ -424,6 +485,14 @@ export function GameRoom({
           </button>
           {!isSpectator && state.status === "playing" && !state.paused && (
             <>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={onRequestTakeback}
+                disabled={!!myTakebackOffer || state.moves.length === 0}
+              >
+                {myTakebackOffer ? "Takeback sent" : "Takeback"}
+              </button>
               <button
                 type="button"
                 className="ghost-btn"
