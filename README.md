@@ -15,6 +15,9 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Move history, draw offers, and mutual rematch
 - Board themes: Walnut, Emerald, Midnight, Ivory, Rosewood, Slate (saved locally)
 - Flip board, copy PGN, and pre-moves (queue a move on opponent’s turn)
+- Takeback requests (mutual accept; auto-accepted vs AI)
+- Piece sets: Classic / Modern / Mono
+- Engine eval bar for spectators and finished games
 - Drag-and-drop or click to move
 - On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync
