@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEven
 import { Chess, type Square } from "chess.js";
 import { ChessPiece, pieceLabel } from "./pieces";
 import type { BoardThemeId } from "./boardThemes";
+import type { PieceSetId } from "./pieceSets";
 import type { Color, RoomState } from "./types";
 import "./ChessBoard.css";
 
@@ -11,6 +12,7 @@ interface Props {
   isSpectator: boolean;
   onMove: (from: string, to: string, promotion?: string) => Promise<{ ok: boolean }>;
   theme?: BoardThemeId;
+  pieceSet?: PieceSetId;
   orientation?: Color;
 }
 
@@ -46,6 +48,7 @@ export function ChessBoard({
   isSpectator,
   onMove,
   theme = "walnut",
+  pieceSet = "classic",
   orientation: orientationProp,
 }: Props) {
   const boardRef = useRef<HTMLDivElement>(null);
@@ -404,10 +407,10 @@ export function ChessBoard({
                     {showGhost && !isEnPassant && ghost && (
                       <>
                         <span className="victim-half victim-top">
-                          <ChessPiece type={ghost.type} color={ghost.color} />
+                          <ChessPiece type={ghost.type} color={ghost.color} pieceSet={pieceSet} />
                         </span>
                         <span className="victim-half victim-bottom">
-                          <ChessPiece type={ghost.type} color={ghost.color} />
+                          <ChessPiece type={ghost.type} color={ghost.color} pieceSet={pieceSet} />
                         </span>
                       </>
                     )}
@@ -432,10 +435,10 @@ export function ChessBoard({
                 {isEnPassant && showGhost && ghost && (
                   <span key={`ep-${moveKey}`} className="capture-fx ep-ghost" aria-hidden>
                     <span className="victim-half victim-top">
-                      <ChessPiece type={ghost.type} color={ghost.color} />
+                      <ChessPiece type={ghost.type} color={ghost.color} pieceSet={pieceSet} />
                     </span>
                     <span className="victim-half victim-bottom">
-                      <ChessPiece type={ghost.type} color={ghost.color} />
+                      <ChessPiece type={ghost.type} color={ghost.color} pieceSet={pieceSet} />
                     </span>
                     <span className="fx-flash" />
                   </span>
@@ -457,7 +460,7 @@ export function ChessBoard({
                     onDragStart={(e) => onPieceDragStart(e, sq)}
                     onDragEnd={() => setDragOver(null)}
                   >
-                    <ChessPiece type={piece.type} color={piece.color} />
+                    <ChessPiece type={piece.type} color={piece.color} pieceSet={pieceSet} />
                   </span>
                 )}
               </button>
@@ -483,7 +486,7 @@ export function ChessBoard({
                   }
                 }}
               >
-                <ChessPiece type={p} color={myColor || "w"} />
+                <ChessPiece type={p} color={myColor || "w"} pieceSet={pieceSet} />
               </button>
             ))}
           </div>
