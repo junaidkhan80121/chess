@@ -58,6 +58,7 @@ interface Room {
   endedResult: string | null;
   lastMove: MoveRecord | null;
   drawOfferFrom: Color | null;
+  takebackOfferFrom: Color | null;
   rematchVotes: Set<Color>;
   disconnectTimers: Map<Color, ReturnType<typeof setTimeout>>;
   timeControlMin: TimeControlMin;
@@ -98,6 +99,7 @@ interface PublicRoomState {
   moves: string[];
   inCheck: boolean;
   drawOfferFrom: Color | null;
+  takebackOfferFrom: Color | null;
   rematchVotes: Color[];
   paused: boolean;
   timeControlMin: number;
@@ -169,6 +171,7 @@ function applyClockTick(room: Room): boolean {
     room.endedResult = `Time out — ${winner} wins`;
     room.turnStartedAt = null;
     room.drawOfferFrom = null;
+    room.takebackOfferFrom = null;
     room.rematchVotes.clear();
     return true;
   }
@@ -185,6 +188,7 @@ function freezeClock(room: Room) {
     const winner = turn === "w" ? "Black" : "White";
     room.endedResult = `Time out — ${winner} wins`;
     room.drawOfferFrom = null;
+    room.takebackOfferFrom = null;
     room.rematchVotes.clear();
   }
 }
@@ -244,6 +248,7 @@ function toPublicState(room: Room): PublicRoomState {
     moves: room.chess.history(),
     inCheck: room.chess.inCheck(),
     drawOfferFrom: room.drawOfferFrom,
+    takebackOfferFrom: room.takebackOfferFrom,
     rematchVotes: [...room.rematchVotes],
     paused,
     timeControlMin: room.timeControlMin,
@@ -298,6 +303,7 @@ function applyLegalMove(
       capturedSquare,
     };
     room.drawOfferFrom = null;
+    room.takebackOfferFrom = null;
     room.rematchVotes.clear();
 
     const after = getGameStatus(room);
@@ -306,6 +312,50 @@ function applyLegalMove(
   } catch {
     return { ok: false, error: "Illegal move" };
   }
+}
+
+function rebuildLastMove(room: Room) {
+  const hist = room.chess.history({ verbose: true });
+  const last = hist[hist.length - 1];
+  if (!last) {
+    room.lastMove = null;
+    return;
+  }
+  let capturedSquare: string | undefined;
+  if (last.flags.includes("e")) {
+    capturedSquare = `${last.to[0]}${last.from[1]}`;
+  }
+  room.lastMove = {
+    from: last.from,
+    to: last.to,
+    san: last.san,
+    captured: last.captured,
+    promotion: last.promotion,
+    flags: last.flags,
+    capturedSquare,
+  };
+}
+
+function applyTakeback(room: Room): boolean {
+  if (room.chess.history().length === 0) return false;
+  applyClockTick(room);
+  if (room.endedResult) return false;
+
+  const undone = room.chess.undo();
+  if (!undone) return false;
+
+  const mover = undone.color as Color;
+  if (room.incrementSec > 0) {
+    room.clocks[mover] = Math.max(0, room.clocks[mover] - room.incrementSec * 1000);
+  }
+
+  rebuildLastMove(room);
+  room.drawOfferFrom = null;
+  room.takebackOfferFrom = null;
+  room.rematchVotes.clear();
+  room.endedResult = null;
+  room.turnStartedAt = Date.now();
+  return true;
 }
 
 function scheduleAiMove(room: Room) {
@@ -361,6 +411,7 @@ function removePlayer(room: Room, color: Color) {
   clearDisconnectTimer(room, color);
   room.players = room.players.filter((p) => p.color !== color);
   if (room.drawOfferFrom === color) room.drawOfferFrom = null;
+  if (room.takebackOfferFrom === color) room.takebackOfferFrom = null;
   room.rematchVotes.delete(color);
 }
 
@@ -434,6 +485,7 @@ io.on("connection", (socket: Socket) => {
         endedResult: null,
         lastMove: null,
         drawOfferFrom: null,
+        takebackOfferFrom: null,
         rematchVotes: new Set(),
         disconnectTimers: new Map(),
         timeControlMin: tc,
@@ -794,7 +846,62 @@ io.on("connection", (socket: Socket) => {
     room.endedResult = `${player.name} resigned — ${winner} wins`;
     room.turnStartedAt = null;
     room.drawOfferFrom = null;
+    room.takebackOfferFrom = null;
     room.rematchVotes.clear();
+    broadcast(room);
+  });
+
+  socket.on("request-takeback", () => {
+    const roomId = socket.data.roomId as string | undefined;
+    if (!roomId) return;
+    const room = rooms.get(roomId);
+    if (!room) return;
+    const player = findPlayer(room, socket.id);
+    if (!player || player.isBot || !bothSeated(room) || isPaused(room)) return;
+    if (getGameStatus(room).status !== "playing") return;
+    if (room.chess.history().length === 0) return;
+
+    if (room.takebackOfferFrom && room.takebackOfferFrom !== player.color) {
+      clearAiTimer(room);
+      if (applyTakeback(room)) {
+        broadcast(room);
+        scheduleAiMove(room);
+      } else {
+        broadcast(room);
+      }
+      return;
+    }
+
+    room.takebackOfferFrom = player.color;
+    broadcast(room);
+
+    if (room.vsAi) {
+      clearAiTimer(room);
+      room.aiTimer = setTimeout(() => {
+        room.aiTimer = null;
+        const current = rooms.get(room.id);
+        if (!current || current.takebackOfferFrom !== player.color) return;
+        if (applyTakeback(current)) {
+          broadcast(current);
+          scheduleAiMove(current);
+        } else {
+          current.takebackOfferFrom = null;
+          broadcast(current);
+        }
+      }, 400 + Math.random() * 500);
+    }
+  });
+
+  socket.on("decline-takeback", () => {
+    const roomId = socket.data.roomId as string | undefined;
+    if (!roomId) return;
+    const room = rooms.get(roomId);
+    if (!room) return;
+    const player = findPlayer(room, socket.id);
+    if (!player) return;
+    if (!room.takebackOfferFrom || room.takebackOfferFrom === player.color) return;
+
+    room.takebackOfferFrom = null;
     broadcast(room);
   });
 
@@ -879,6 +986,7 @@ io.on("connection", (socket: Socket) => {
       room.endedResult = null;
       room.lastMove = null;
       room.drawOfferFrom = null;
+      room.takebackOfferFrom = null;
       room.rematchVotes.clear();
       room.clocks = freshClocks(room.timeControlMin);
       room.turnStartedAt = Date.now();
@@ -943,6 +1051,9 @@ io.on("connection", (socket: Socket) => {
     if (room.drawOfferFrom === player.color) {
       room.drawOfferFrom = null;
     }
+    if (room.takebackOfferFrom === player.color) {
+      room.takebackOfferFrom = null;
+    }
     room.rematchVotes.delete(player.color);
 
     const stillAnyone =
@@ -983,6 +1094,7 @@ setInterval(() => {
     room.endedResult = `Time out — ${winner} wins`;
     room.turnStartedAt = null;
     room.drawOfferFrom = null;
+    room.takebackOfferFrom = null;
     room.rematchVotes.clear();
     broadcast(room);
   }
