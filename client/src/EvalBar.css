@@ -1,0 +1,62 @@
+.eval-bar {
+  position: relative;
+  width: 18px;
+  min-height: min(72vh, 720px);
+  height: min(92vw, 78vh, 760px);
+  max-height: min(92vw, 78vh, 760px);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0f172a;
+  display: flex;
+  flex-direction: column-reverse;
+  flex-shrink: 0;
+}
+
+.eval-bar.flipped {
+  flex-direction: column;
+}
+
+.eval-fill {
+  width: 100%;
+  transition: flex-grow 0.35s ease;
+  min-height: 2%;
+}
+
+.eval-fill.white {
+  background: #f8fafc;
+}
+
+.eval-fill.black {
+  background: #0f172a;
+}
+
+.eval-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #0f766e;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0.35rem 0.15rem;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.eval-label.busy {
+  opacity: 0.55;
+}
+
+@media (max-width: 899px) {
+  .eval-bar {
+    width: 14px;
+    height: min(92vw, 560px);
+    max-height: min(92vw, 560px);
+    min-height: 0;
+  }
+}
