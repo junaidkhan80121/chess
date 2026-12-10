@@ -3,7 +3,11 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  padding: 0.85rem 1rem 1.25rem;
+  padding:
+    max(0.7rem, env(safe-area-inset-top))
+    max(0.75rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
   overflow: hidden;
 }
 
@@ -443,6 +447,39 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 899px) {
+  .game-room {
+    overflow: auto;
+  }
+
+  .game-header {
+    gap: 0.5rem;
+  }
+
+  .header-chips {
+    width: 100%;
+    order: 3;
+  }
+
+  .room-chip {
+    font-size: 0.75rem;
+  }
+
+  .game-actions .ghost-btn,
+  .leave-btn {
+    min-height: 40px;
+    padding: 0.45rem 0.7rem;
+  }
+
+  .game-footer {
+    width: 100%;
+  }
+
+  .side-panel {
+    width: min(96vw, 560px);
   }
 }
 
