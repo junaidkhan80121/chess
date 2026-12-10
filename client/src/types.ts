@@ -22,7 +22,7 @@ export interface RoomState {
   roomId: string;
   fen: string;
   turn: Color;
-  players: { name: string; color: Color; connected: boolean }[];
+  players: { name: string; color: Color; connected: boolean; rating?: number }[];
   status: "waiting" | "playing" | "ended";
   result: string | null;
   lastMove: MoveRecord | null;
@@ -39,4 +39,6 @@ export interface RoomState {
   serverNow: number;
   vsAi: boolean;
   aiDifficulty: "easy" | "medium" | "hard" | null;
+  rated: boolean;
+  ratingDelta: { w: number; b: number } | null;
 }
