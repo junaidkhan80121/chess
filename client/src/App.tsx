@@ -19,6 +19,10 @@ export default function App() {
     error,
     createRoom,
     joinRoom,
+    queueRated,
+    cancelQueue,
+    queueWaiting,
+    myRating,
     makeMove,
     resign,
     offerDraw,
@@ -48,6 +52,12 @@ export default function App() {
     [createRoom]
   );
 
+  const handleQueue = useCallback(
+    (name: string, timeControlMin: CreateOptions["timeControlMin"], incrementSec: CreateOptions["incrementSec"]) =>
+      queueRated(name, timeControlMin, incrementSec),
+    [queueRated]
+  );
+
   if (!roomState) {
     return (
       <Lobby
@@ -55,6 +65,10 @@ export default function App() {
         error={error}
         onCreate={handleCreate}
         onJoin={joinRoom}
+        onQueue={handleQueue}
+        onCancelQueue={cancelQueue}
+        queueWaiting={queueWaiting}
+        myRating={myRating}
         initialCode={inviteCode}
       />
     );
