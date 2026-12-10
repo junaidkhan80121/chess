@@ -18,6 +18,8 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Takeback requests (mutual accept; auto-accepted vs AI)
 - Piece sets: Classic / Modern / Mono
 - Engine eval bar for spectators and finished games
+- **Rated matchmaking** — queue by clock, Elo updates after rated games
+- Mobile polish and installable **PWA** (touch drag, larger targets, standalone display)
 - Drag-and-drop or click to move
 - On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync
