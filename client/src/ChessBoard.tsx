@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { Chess, type Square } from "chess.js";
 import { ChessPiece, pieceLabel } from "./pieces";
 import type { BoardThemeId } from "./boardThemes";
@@ -62,6 +70,9 @@ export function ChessBoard({
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [premove, setPremovement] = useState<Premovement | null>(null);
   const submittingPremovement = useRef(false);
+  const dragFromRef = useRef<string | null>(null);
+  const pointerMovedRef = useRef(false);
+  const skipClickRef = useRef(false);
 
   const chess = useMemo(() => new Chess(state.fen), [state.fen]);
   const orientation: Color = orientationProp || myColor || "w";
@@ -198,7 +209,54 @@ export function ChessBoard({
     else void attemptMove(from, to);
   }
 
+  function squareFromPoint(x: number, y: number): string | null {
+    const el = document.elementFromPoint(x, y);
+    const btn = el?.closest("[data-square]") as HTMLElement | null;
+    return btn?.dataset.square ?? null;
+  }
+
+  function onPiecePointerDown(e: ReactPointerEvent, sq: string) {
+    if (e.pointerType === "mouse") return;
+    if (!canSelect || pendingPromotion) return;
+    const piece = boardMap.get(sq);
+    if (!piece || piece.color !== myColor) return;
+    dragFromRef.current = sq;
+    pointerMovedRef.current = false;
+    setSelected(sq);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function onPiecePointerMove(e: ReactPointerEvent) {
+    if (!dragFromRef.current) return;
+    pointerMovedRef.current = true;
+    const sq = squareFromPoint(e.clientX, e.clientY);
+    if (sq && legalTargets.has(sq)) setDragOver(sq);
+    else setDragOver(null);
+  }
+
+  function onPiecePointerUp(e: ReactPointerEvent) {
+    const from = dragFromRef.current;
+    dragFromRef.current = null;
+    setDragOver(null);
+    if (!from || !canSelect) return;
+    if (!pointerMovedRef.current) return;
+    skipClickRef.current = true;
+    const to = squareFromPoint(e.clientX, e.clientY);
+    if (!to || to === from) return;
+    const moves = moveChess.moves({ square: from as Square, verbose: true });
+    if (!moves.some((m) => m.to === to)) return;
+    tryMoveOrPromo(from, to, canPremovement);
+  }
+
   function handleSquareClick(sq: string) {
+    if (skipClickRef.current) {
+      skipClickRef.current = false;
+      return;
+    }
     if (!canSelect || pendingPromotion) return;
 
     // Cancel premove by clicking again while waiting
@@ -392,6 +450,7 @@ export function ChessBoard({
                 ]
                   .filter(Boolean)
                   .join(" ")}
+                data-square={sq}
                 onClick={() => handleSquareClick(sq)}
                 onDragOver={(e) => onSquareDragOver(e, sq)}
                 onDragLeave={() => setDragOver((cur) => (cur === sq ? null : cur))}
@@ -459,6 +518,13 @@ export function ChessBoard({
                     draggable={!!isMovable}
                     onDragStart={(e) => onPieceDragStart(e, sq)}
                     onDragEnd={() => setDragOver(null)}
+                    onPointerDown={(e) => onPiecePointerDown(e, sq)}
+                    onPointerMove={onPiecePointerMove}
+                    onPointerUp={onPiecePointerUp}
+                    onPointerCancel={() => {
+                      dragFromRef.current = null;
+                      setDragOver(null);
+                    }}
                   >
                     <ChessPiece type={piece.type} color={piece.color} pieceSet={pieceSet} />
                   </span>
