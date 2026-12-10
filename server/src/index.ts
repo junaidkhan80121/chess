@@ -8,6 +8,7 @@ import path from "path";
 import { existsSync } from "fs";
 import { fileURLToPath } from "url";
 import { botAcceptsDraw, pickAiMove, type AiDifficulty } from "./ai.js";
+import { applyRatedResult, getRating } from "./ratings.js";
 
 const PORT = Number(process.env.PORT) || 3001;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,6 +30,8 @@ interface Player {
   token: string;
   connected: boolean;
   isBot?: boolean;
+  playerId?: string;
+  rating?: number;
 }
 
 interface MoveRecord {
@@ -69,6 +72,9 @@ interface Room {
   aiDifficulty: AiDifficulty;
   aiTimer: ReturnType<typeof setTimeout> | null;
   chat: ChatMessage[];
+  rated: boolean;
+  ratingApplied: boolean;
+  ratingDelta: { w: number; b: number } | null;
 }
 
 const MAX_CHAT = 80;
@@ -92,7 +98,7 @@ interface PublicRoomState {
   roomId: string;
   fen: string;
   turn: Color;
-  players: { name: string; color: Color; connected: boolean }[];
+  players: { name: string; color: Color; connected: boolean; rating?: number }[];
   status: "waiting" | "playing" | "ended";
   result: string | null;
   lastMove: MoveRecord | null;
@@ -109,6 +115,8 @@ interface PublicRoomState {
   serverNow: number;
   vsAi: boolean;
   aiDifficulty: AiDifficulty | null;
+  rated: boolean;
+  ratingDelta: { w: number; b: number } | null;
 }
 
 const rooms = new Map<string, Room>();
@@ -221,7 +229,49 @@ function isPaused(room: Room): boolean {
   return bothSeated(room) && room.players.some((p) => !p.connected) && getGameStatus(room).status !== "ended";
 }
 
+function parsePlayerId(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const id = raw.trim().slice(0, 64);
+  return id.length >= 8 ? id : undefined;
+}
+
+function whiteScoreFromResult(result: string | null): number | null {
+  if (!result) return null;
+  const r = result.toLowerCase();
+  if (r.includes("draw")) return 0.5;
+  if (r.includes("white wins")) return 1;
+  if (r.includes("black wins")) return 0;
+  return null;
+}
+
+function maybeApplyRatings(room: Room) {
+  if (!room.rated || room.ratingApplied || room.vsAi) return;
+  const { status, result } = getGameStatus(room);
+  if (status !== "ended") return;
+  if (room.chess.history().length === 0) {
+    room.ratingApplied = true;
+    return;
+  }
+  const white = room.players.find((p) => p.color === "w");
+  const black = room.players.find((p) => p.color === "b");
+  if (!white?.playerId || !black?.playerId) {
+    room.ratingApplied = true;
+    return;
+  }
+  const score = whiteScoreFromResult(result);
+  if (score == null) {
+    room.ratingApplied = true;
+    return;
+  }
+  const next = applyRatedResult(white.playerId, black.playerId, score);
+  white.rating = next.w;
+  black.rating = next.b;
+  room.ratingDelta = { w: next.wDelta, b: next.bDelta };
+  room.ratingApplied = true;
+}
+
 function toPublicState(room: Room): PublicRoomState {
+  maybeApplyRatings(room);
   const { status: gameStatus, result } = getGameStatus(room);
   const status: PublicRoomState["status"] = !bothSeated(room) ? "waiting" : gameStatus;
   const paused = isPaused(room);
@@ -241,6 +291,7 @@ function toPublicState(room: Room): PublicRoomState {
       name: p.name,
       color: p.color,
       connected: p.connected,
+      rating: p.rating,
     })),
     status,
     result: status === "ended" ? result : null,
@@ -258,6 +309,8 @@ function toPublicState(room: Room): PublicRoomState {
     serverNow: Date.now(),
     vsAi: room.vsAi,
     aiDifficulty: room.vsAi ? room.aiDifficulty : null,
+    rated: room.rated,
+    ratingDelta: room.ratingDelta,
   };
 }
 
@@ -441,6 +494,157 @@ function findPlayer(room: Room, socketId: string): Player | undefined {
   return room.players.find((p) => p.id === socketId);
 }
 
+interface QueueEntry {
+  socketId: string;
+  playerId: string;
+  name: string;
+  rating: number;
+  timeControlMin: TimeControlMin;
+  incrementSec: IncrementSec;
+  queuedAt: number;
+}
+
+const ratedQueue: QueueEntry[] = [];
+
+function queueKey(tc: TimeControlMin, inc: IncrementSec) {
+  return `${tc}+${inc}`;
+}
+
+function removeFromQueue(socketId: string) {
+  const idx = ratedQueue.findIndex((q) => q.socketId === socketId);
+  if (idx >= 0) ratedQueue.splice(idx, 1);
+}
+
+function ratingWindow(waitedMs: number): number {
+  if (waitedMs < 8000) return 150;
+  if (waitedMs < 20000) return 400;
+  return 2000;
+}
+
+function startRatedMatch(a: QueueEntry, b: QueueEntry) {
+  const sockA = io.sockets.sockets.get(a.socketId);
+  const sockB = io.sockets.sockets.get(b.socketId);
+  if (!sockA || !sockB) return;
+
+  const roomId = generateRoomCode();
+  const whiteFirst = Math.random() < 0.5;
+  const whiteQ = whiteFirst ? a : b;
+  const blackQ = whiteFirst ? b : a;
+  const whiteSock = whiteFirst ? sockA : sockB;
+  const blackSock = whiteFirst ? sockB : sockA;
+  const whiteToken = newSeatToken();
+  const blackToken = newSeatToken();
+
+  const room: Room = {
+    id: roomId,
+    players: [
+      {
+        id: whiteSock.id,
+        name: whiteQ.name,
+        color: "w",
+        token: whiteToken,
+        connected: true,
+        playerId: whiteQ.playerId,
+        rating: whiteQ.rating,
+      },
+      {
+        id: blackSock.id,
+        name: blackQ.name,
+        color: "b",
+        token: blackToken,
+        connected: true,
+        playerId: blackQ.playerId,
+        rating: blackQ.rating,
+      },
+    ],
+    chess: new Chess(),
+    spectators: [],
+    createdAt: Date.now(),
+    endedResult: null,
+    lastMove: null,
+    drawOfferFrom: null,
+    takebackOfferFrom: null,
+    rematchVotes: new Set(),
+    disconnectTimers: new Map(),
+    timeControlMin: a.timeControlMin,
+    incrementSec: a.incrementSec,
+    clocks: freshClocks(a.timeControlMin),
+    turnStartedAt: Date.now(),
+    vsAi: false,
+    aiDifficulty: "medium",
+    aiTimer: null,
+    chat: [],
+    rated: true,
+    ratingApplied: false,
+    ratingDelta: null,
+  };
+
+  rooms.set(roomId, room);
+  whiteSock.join(roomId);
+  blackSock.join(roomId);
+  whiteSock.data.roomId = roomId;
+  blackSock.data.roomId = roomId;
+  whiteSock.data.playerName = whiteQ.name;
+  blackSock.data.playerName = blackQ.name;
+
+  const state = toPublicState(room);
+  const whitePayload = {
+    ok: true as const,
+    roomId,
+    color: "w" as Color,
+    token: whiteToken,
+    state,
+    chat: room.chat,
+  };
+  const blackPayload = {
+    ok: true as const,
+    roomId,
+    color: "b" as Color,
+    token: blackToken,
+    state,
+    chat: room.chat,
+  };
+  whiteSock.emit("joined", whitePayload);
+  blackSock.emit("joined", blackPayload);
+  whiteSock.emit("queue-matched", whitePayload);
+  blackSock.emit("queue-matched", blackPayload);
+}
+
+function tryMatchQueue() {
+  const now = Date.now();
+  const used = new Set<string>();
+  for (let i = 0; i < ratedQueue.length; i++) {
+    const a = ratedQueue[i];
+    if (used.has(a.socketId)) continue;
+    let best: QueueEntry | null = null;
+    let bestDiff = Infinity;
+    for (let j = i + 1; j < ratedQueue.length; j++) {
+      const b = ratedQueue[j];
+      if (used.has(b.socketId)) continue;
+      if (queueKey(a.timeControlMin, a.incrementSec) !== queueKey(b.timeControlMin, b.incrementSec)) {
+        continue;
+      }
+      if (a.playerId === b.playerId) continue;
+      const waited = Math.max(now - a.queuedAt, now - b.queuedAt);
+      const diff = Math.abs(a.rating - b.rating);
+      if (diff <= ratingWindow(waited) && diff < bestDiff) {
+        best = b;
+        bestDiff = diff;
+      }
+    }
+    if (best) {
+      used.add(a.socketId);
+      used.add(best.socketId);
+      startRatedMatch(a, best);
+    }
+  }
+  if (used.size) {
+    for (let i = ratedQueue.length - 1; i >= 0; i--) {
+      if (used.has(ratedQueue[i].socketId)) ratedQueue.splice(i, 1);
+    }
+  }
+}
+
 const app = express();
 app.use(cors());
 app.get("/health", (_req, res) => res.json({ ok: true }));
@@ -451,6 +655,63 @@ const io = new Server(httpServer, {
 });
 
 io.on("connection", (socket: Socket) => {
+  socket.on(
+    "get-rating",
+    ({ playerId }: { playerId?: string }, ack?: (res: unknown) => void) => {
+      const id = parsePlayerId(playerId);
+      if (!id) {
+        ack?.({ ok: false, rating: 1200, games: 0 });
+        return;
+      }
+      const rec = getRating(id);
+      ack?.({ ok: true, rating: rec.rating, games: rec.games });
+    }
+  );
+
+  socket.on(
+    "queue-rated",
+    (
+      {
+        playerName,
+        playerId,
+        timeControlMin,
+        incrementSec,
+      }: {
+        playerName: string;
+        playerId?: string;
+        timeControlMin?: number;
+        incrementSec?: number;
+      },
+      ack?: (res: unknown) => void
+    ) => {
+      const id = parsePlayerId(playerId);
+      if (!id) {
+        ack?.({ ok: false, error: "Missing player id" });
+        return;
+      }
+      removeFromQueue(socket.id);
+      const rec = getRating(id);
+      const entry: QueueEntry = {
+        socketId: socket.id,
+        playerId: id,
+        name: (playerName || "Player").trim().slice(0, 20) || "Player",
+        rating: rec.rating,
+        timeControlMin: parseTimeControl(timeControlMin),
+        incrementSec: parseIncrement(incrementSec),
+        queuedAt: Date.now(),
+      };
+      ratedQueue.push(entry);
+      ack?.({ ok: true, rating: rec.rating, waiting: ratedQueue.length });
+      socket.emit("queue-status", { waiting: ratedQueue.length, rating: rec.rating });
+      tryMatchQueue();
+    }
+  );
+
+  socket.on("queue-cancel", () => {
+    removeFromQueue(socket.id);
+    socket.emit("queue-status", { waiting: 0, cancelled: true });
+  });
+
   socket.on(
     "create-room",
     (
@@ -496,6 +757,9 @@ io.on("connection", (socket: Socket) => {
         aiDifficulty: difficulty,
         aiTimer: null,
         chat: [],
+        rated: false,
+        ratingApplied: false,
+        ratingDelta: null,
       };
 
       if (playAi) {
@@ -990,11 +1254,14 @@ io.on("connection", (socket: Socket) => {
       room.rematchVotes.clear();
       room.clocks = freshClocks(room.timeControlMin);
       room.turnStartedAt = Date.now();
+      room.ratingApplied = false;
+      room.ratingDelta = null;
     }
     broadcast(room);
   });
 
   socket.on("leave-room", () => {
+    removeFromQueue(socket.id);
     const roomId = socket.data.roomId as string | undefined;
     if (!roomId) return;
     const room = rooms.get(roomId);
@@ -1035,6 +1302,7 @@ io.on("connection", (socket: Socket) => {
   });
 
   socket.on("disconnect", () => {
+    removeFromQueue(socket.id);
     const roomId = socket.data.roomId as string | undefined;
     if (!roomId) return;
     const room = rooms.get(roomId);
@@ -1121,6 +1389,19 @@ if (existsSync(CLIENT_DIST)) {
     res.sendFile(path.join(CLIENT_DIST, "index.html"));
   });
 }
+
+setInterval(() => {
+  tryMatchQueue();
+  for (const entry of ratedQueue) {
+    io.to(entry.socketId).emit("queue-status", {
+      waiting: ratedQueue.filter(
+        (q) =>
+          q.timeControlMin === entry.timeControlMin && q.incrementSec === entry.incrementSec
+      ).length,
+      rating: entry.rating,
+    });
+  }
+}, 1500);
 
 httpServer.listen(PORT, () => {
   console.log(`Chess server listening on http://localhost:${PORT}`);
