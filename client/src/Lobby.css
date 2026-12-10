@@ -4,9 +4,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2rem 1.25rem 3rem;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.1rem max(2rem, env(safe-area-inset-bottom));
   position: relative;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .lobby-bg {
@@ -59,6 +59,13 @@
   color: var(--muted);
 }
 
+.lobby-rating {
+  margin: 0.65rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+
 .lobby-panel {
   position: relative;
   z-index: 1;
@@ -86,6 +93,10 @@
 
 .mode-tabs-3 {
   grid-template-columns: 1fr 1fr 1fr;
+}
+
+.mode-tabs-4 {
+  grid-template-columns: 1fr 1fr 1fr 1fr;
 }
 
 .inc-grid,
@@ -205,6 +216,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.1rem;
+  min-height: 44px;
   padding: 0.55rem 0.55rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
@@ -249,6 +261,50 @@
   line-height: 1.45;
   color: var(--muted);
   text-align: center;
+}
+
+.lobby-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  text-align: center;
+}
+
+.lobby-queue p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.lobby-cta.secondary {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+
+.lobby-install {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 1rem;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+@media (max-width: 480px) {
+  .mode-tabs-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lobby-brand {
+    font-size: clamp(2.3rem, 12vw, 3.2rem);
+  }
+
+  .lobby-panel {
+    width: 100%;
+    padding: 1.1rem;
+  }
 }
 
 @keyframes hero-in {
