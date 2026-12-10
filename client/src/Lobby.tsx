@@ -7,6 +7,7 @@ import {
   type IncrementSec,
   type TimeControlMin,
 } from "./timeControls";
+import { loadCachedRating } from "./playerId";
 import "./Lobby.css";
 
 export interface CreateOptions {
@@ -22,14 +23,29 @@ interface Props {
   error: string | null;
   onCreate: (opts: CreateOptions) => Promise<unknown>;
   onJoin: (roomId: string, name: string) => Promise<unknown>;
+  onQueue: (name: string, timeControlMin: TimeControlMin, incrementSec: IncrementSec) => Promise<unknown>;
+  onCancelQueue: () => void;
+  queueWaiting: number | null;
+  myRating: number | null;
   initialCode?: string;
 }
 
-export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props) {
+export function Lobby({
+  connected,
+  error,
+  onCreate,
+  onJoin,
+  onQueue,
+  onCancelQueue,
+  queueWaiting,
+  myRating,
+  initialCode,
+}: Props) {
   const [name, setName] = useState(() => localStorage.getItem("blade-chess-name") || "");
   const [roomCode, setRoomCode] = useState(initialCode || "");
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"create" | "join" | "ai">(initialCode ? "join" : "create");
+  const [mode, setMode] = useState<"create" | "join" | "ai" | "rated">(initialCode ? "join" : "create");
+  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [autoTried, setAutoTried] = useState(false);
   const [timeControlMin, setTimeControlMin] = useState<TimeControlMin>(() => {
     const saved = Number(localStorage.getItem("blade-chess-time"));
@@ -52,6 +68,15 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
   }, [initialCode]);
 
   useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallEvent(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+
+  useEffect(() => {
     if (!initialCode || !connected || autoTried || busy) return;
     const saved = localStorage.getItem("blade-chess-name");
     if (!saved) return;
@@ -71,6 +96,8 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
     try {
       if (mode === "join") {
         await onJoin(roomCode.trim().toUpperCase(), trimmed);
+      } else if (mode === "rated") {
+        await onQueue(trimmed, timeControlMin, incrementSec);
       } else {
         await onCreate({
           name: trimmed,
@@ -91,9 +118,13 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
     if (mode === "join") return "Enter the arena";
     const base = TIME_CONTROLS.find((t) => t.min === timeControlMin)?.label ?? "";
     const clock = incrementSec > 0 ? `${base.replace(" min", "").replace("1 hour", "1h")}+${incrementSec}` : base;
-    if (mode === "ai") return `Fight bot · ${clock}`;
+    if (mode === "ai") return `Play bot · ${clock}`;
+    if (mode === "rated") return `Find opponent · ${clock}`;
     return `Open · ${clock}`;
   })();
+
+  const ratingLabel = myRating ?? loadCachedRating();
+  const searching = queueWaiting != null;
 
   return (
     <div className="lobby">
@@ -104,18 +135,20 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
         <p className="lobby-eyebrow">Online chess</p>
         <h1 className="lobby-brand">Blade Chess</h1>
         <p className="lobby-tagline">
-          Play a friend, join with a room code, or practice against the bot.
+          Play a friend, find a rated match, or practice against the bot.
         </p>
+        <p className="lobby-rating">Your rating · {ratingLabel}</p>
       </header>
 
       <form className="lobby-panel" onSubmit={handleSubmit}>
-        <div className="mode-tabs mode-tabs-3" role="tablist">
+        <div className="mode-tabs mode-tabs-4" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={mode === "create"}
             className={mode === "create" ? "active" : ""}
             onClick={() => setMode("create")}
+            disabled={searching}
           >
             Create
           </button>
@@ -125,8 +158,19 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
             aria-selected={mode === "join"}
             className={mode === "join" ? "active" : ""}
             onClick={() => setMode("join")}
+            disabled={searching}
           >
             Join
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "rated"}
+            className={mode === "rated" ? "active" : ""}
+            onClick={() => setMode("rated")}
+            disabled={searching}
+          >
+            Rated
           </button>
           <button
             type="button"
@@ -134,6 +178,7 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
             aria-selected={mode === "ai"}
             className={mode === "ai" ? "active" : ""}
             onClick={() => setMode("ai")}
+            disabled={searching}
           >
             vs AI
           </button>
@@ -150,7 +195,7 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
           />
         </label>
 
-        {(mode === "create" || mode === "ai") && (
+        {(mode === "create" || mode === "ai" || mode === "rated") && (
           <>
             <fieldset className="time-field">
               <legend>Time control</legend>
@@ -228,18 +273,47 @@ export function Lobby({ connected, error, onCreate, onJoin, initialCode }: Props
           </label>
         )}
 
-        {error && <p className="lobby-error">{error}</p>}
+        {error && error !== "Queue cancelled" && <p className="lobby-error">{error}</p>}
 
-        <button className="lobby-cta" type="submit" disabled={busy || !connected}>
-          {ctaLabel}
-        </button>
+        {searching ? (
+          <div className="lobby-queue" role="status">
+            <p>Looking for a rated opponent…</p>
+            <p className="lobby-hint">{queueWaiting} waiting in this pool</p>
+            <button type="button" className="lobby-cta secondary" onClick={onCancelQueue}>
+              Cancel search
+            </button>
+          </div>
+        ) : (
+          <button className="lobby-cta" type="submit" disabled={busy || !connected}>
+            {ctaLabel}
+          </button>
+        )}
+
+        {installEvent && (
+          <button
+            type="button"
+            className="lobby-install"
+            onClick={() => {
+              void installEvent.prompt();
+              setInstallEvent(null);
+            }}
+          >
+            Install app
+          </button>
+        )}
 
         <p className="lobby-hint">
           {mode === "ai"
             ? "You play White. Fischer increment adds time after each of your moves."
-            : "Creator picks the clock; joiner inherits it. Flagging loses on time."}
+            : mode === "rated"
+              ? "Matched by time control and rating. Results update your Elo."
+              : "Creator picks the clock; joiner inherits it. Flagging loses on time."}
         </p>
       </form>
     </div>
   );
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
 }
