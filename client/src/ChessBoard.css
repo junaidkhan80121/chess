@@ -2,6 +2,9 @@
   position: relative;
   width: min(92vw, 78vh, 760px);
   aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   --sq-light: #d4b896;
   --sq-dark: #6b4f35;
   --sq-light-sheen: rgba(255, 255, 255, 0.08);
@@ -125,6 +128,11 @@
 .piece[draggable="true"] {
   cursor: grab;
   touch-action: none;
+}
+
+.square {
+  min-width: 0;
+  min-height: 0;
 }
 
 .piece[draggable="true"]:active {
@@ -502,6 +510,21 @@
 
 .promo-cancel:hover {
   color: #fff;
+}
+
+@media (max-width: 899px) {
+  .board-wrap {
+    width: min(96vw, 68dvh, 560px);
+  }
+
+  .piece {
+    width: 92%;
+    height: 92%;
+  }
+
+  .coord {
+    font-size: 0.58rem;
+  }
 }
 
 @media (hover: hover) {
