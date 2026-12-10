@@ -3,6 +3,7 @@ import { io, Socket } from "socket.io-client";
 import type { ChatMessage, Color, RoomState } from "./types";
 import type { AiDifficulty, IncrementSec, TimeControlMin } from "./timeControls";
 import { playSound } from "./sounds";
+import { getPlayerId, saveCachedRating } from "./playerId";
 
 export interface CreateRoomOpts {
   playerName: string;
@@ -55,6 +56,8 @@ export function useGameSocket() {
   const [isSpectator, setIsSpectator] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [queueWaiting, setQueueWaiting] = useState<number | null>(null);
+  const [myRating, setMyRating] = useState<number | null>(null);
   const pendingJoin = useRef<((res: JoinResult) => void) | null>(null);
   const roomIdRef = useRef<string | null>(null);
   const myColorRef = useRef<Color | null>(null);
@@ -86,6 +89,12 @@ export function useGameSocket() {
       socket.on("connect", () => {
         setConnected(true);
         setError(null);
+        socket.emit("get-rating", { playerId: getPlayerId() }, (res: { rating?: number }) => {
+          if (typeof res?.rating === "number") {
+            setMyRating(res.rating);
+            saveCachedRating(res.rating);
+          }
+        });
         // Auto-reclaim seat after reconnect
         const roomId = roomIdRef.current;
         if (roomId && myColorRef.current) {
@@ -107,9 +116,37 @@ export function useGameSocket() {
         setConnected(false);
         setError(err.message || "Connection failed");
       });
-      socket.on("joined", (res: JoinResult) => applyJoin(res));
-      socket.on("room-update", (state: RoomState) => setRoomState(state));
-      socket.on("move-made", (state: RoomState) => setRoomState(state));
+      socket.on("joined", (res: JoinResult) => {
+        setQueueWaiting(null);
+        applyJoin(res);
+      });
+      socket.on("queue-matched", (res: JoinResult) => {
+        setQueueWaiting(null);
+        applyJoin(res);
+      });
+      socket.on("queue-status", (info: { waiting?: number; rating?: number; cancelled?: boolean }) => {
+        if (info.cancelled) {
+          setQueueWaiting(null);
+          return;
+        }
+        if (typeof info.waiting === "number") setQueueWaiting(info.waiting);
+        if (typeof info.rating === "number") {
+          setMyRating(info.rating);
+          saveCachedRating(info.rating);
+        }
+      });
+      const syncRating = (state: RoomState) => {
+        setRoomState(state);
+        if (state.status === "ended" && state.rated && myColorRef.current) {
+          const me = state.players.find((p) => p.color === myColorRef.current);
+          if (typeof me?.rating === "number") {
+            setMyRating(me.rating);
+            saveCachedRating(me.rating);
+          }
+        }
+      };
+      socket.on("room-update", syncRating);
+      socket.on("move-made", syncRating);
       socket.on("player-left", ({ state }: { state: RoomState }) => {
         setRoomState(state);
       });
@@ -179,6 +216,56 @@ export function useGameSocket() {
     },
     [applyJoin]
   );
+
+  const queueRated = useCallback(
+    (playerName: string, timeControlMin: TimeControlMin, incrementSec: IncrementSec) => {
+      return new Promise<JoinResult>((resolve) => {
+        setError(null);
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          const fail = { ok: false, error: "Not connected to server" };
+          setError(fail.error);
+          resolve(fail);
+          return;
+        }
+        pendingJoin.current = resolve;
+        setQueueWaiting(1);
+        socket.emit(
+          "queue-rated",
+          {
+            playerName,
+            playerId: getPlayerId(),
+            timeControlMin,
+            incrementSec,
+          },
+          (res: { ok: boolean; error?: string; rating?: number }) => {
+            if (!res?.ok) {
+              setQueueWaiting(null);
+              const fail = { ok: false, error: res?.error || "Could not join queue" };
+              setError(fail.error);
+              pendingJoin.current = null;
+              resolve(fail);
+              return;
+            }
+            if (typeof res.rating === "number") {
+              setMyRating(res.rating);
+              saveCachedRating(res.rating);
+            }
+          }
+        );
+      });
+    },
+    []
+  );
+
+  const cancelQueue = useCallback(() => {
+    socketRef.current?.emit("queue-cancel");
+    setQueueWaiting(null);
+    if (pendingJoin.current) {
+      pendingJoin.current({ ok: false, error: "Queue cancelled" });
+      pendingJoin.current = null;
+    }
+  }, []);
 
   const joinRoom = useCallback(
     (roomId: string, playerName: string) => {
@@ -262,10 +349,18 @@ export function useGameSocket() {
     const socket = socketRef.current;
     const roomId = roomIdRef.current;
     socket?.emit("leave-room");
+    socket?.emit("queue-cancel");
     if (roomId) clearSeat(roomId);
     roomIdRef.current = null;
     myColorRef.current = null;
     setRoomState(null);
+    setQueueWaiting(null);
+    socket?.emit("get-rating", { playerId: getPlayerId() }, (res: { rating?: number }) => {
+      if (typeof res?.rating === "number") {
+        setMyRating(res.rating);
+        saveCachedRating(res.rating);
+      }
+    });
     setMyColor(null);
     setIsSpectator(false);
     setChatMessages([]);
@@ -289,6 +384,10 @@ export function useGameSocket() {
     chatMessages,
     createRoom,
     joinRoom,
+    queueRated,
+    cancelQueue,
+    queueWaiting,
+    myRating,
     makeMove,
     resign,
     offerDraw,
