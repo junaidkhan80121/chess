@@ -270,6 +270,14 @@ export function GameRoom({
               <strong>vs AI · {state.aiDifficulty ?? "medium"}</strong>
             </div>
           )}
+          {state.rated && (
+            <div className="room-chip" title="Rated match">
+              <span>Rated</span>
+              <strong>
+                {white?.rating ?? "—"} vs {black?.rating ?? "—"}
+              </strong>
+            </div>
+          )}
           {!state.vsAi && (
             <div className="room-chip">
               <span>Room</span>
@@ -460,6 +468,12 @@ export function GameRoom({
           {rematchWaiting && <p className="status-sub">Opponent wants a rematch</p>}
           {myRematchVote && state.status === "ended" && (
             <p className="status-sub">Waiting for opponent to rematch…</p>
+          )}
+          {state.status === "ended" && state.rated && state.ratingDelta && myColor && (
+            <p className="status-sub">
+              Rating {state.ratingDelta[myColor] >= 0 ? "+" : ""}
+              {state.ratingDelta[myColor]}
+            </p>
           )}
           {error && <p className="status-error">{error}</p>}
         </div>
