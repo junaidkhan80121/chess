@@ -111,6 +111,7 @@
   font-size: 0.9rem;
   font-weight: 600;
   padding: 0.6rem 0.4rem;
+  min-height: 44px;
   border-radius: 6px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -135,7 +136,7 @@
 }
 
 .field input {
-  font-size: 1rem;
+  font-size: 16px;
   padding: 0.75rem 0.9rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
@@ -304,6 +305,56 @@
   .lobby-panel {
     width: 100%;
     padding: 1.1rem;
+  }
+
+  .lobby-hero {
+    margin-bottom: 1.1rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .time-chip {
+    padding: 0.5rem 0.4rem;
+  }
+
+  .time-chip strong {
+    font-size: 0.84rem;
+  }
+
+  .time-chip span {
+    font-size: 0.62rem;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .lobby {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 1.1rem;
+    padding: max(0.7rem, env(safe-area-inset-top)) 1rem max(0.7rem, env(safe-area-inset-bottom));
+  }
+
+  .lobby-hero {
+    margin-bottom: 0;
+    flex: 0 1 220px;
+    max-width: 240px;
+  }
+
+  .lobby-brand {
+    font-size: clamp(1.8rem, 8vh, 2.6rem);
+  }
+
+  .lobby-tagline {
+    font-size: 0.9rem;
+    margin-top: 0.55rem;
+  }
+
+  .lobby-panel {
+    width: min(420px, 58vw);
+    max-height: calc(100dvh - 1.4rem);
+    overflow: auto;
+    flex: 0 1 420px;
   }
 }
 
