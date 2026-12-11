@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Socket } from "socket.io-client";
 import { ChessBoard } from "./ChessBoard";
+import { summarizeCaptures, type CapturedPiece } from "./captured";
+import { ChessPiece } from "./pieces";
 import { GameChat } from "./GameChat";
 import { VideoCall } from "./VideoCall";
 import {
@@ -253,6 +255,12 @@ export function GameRoom({
     });
   }
 
+  const captures = summarizeCaptures(state.moves);
+  const topCaptures = topIsBlack ? captures.byBlack : captures.byWhite;
+  const bottomCaptures = topIsBlack ? captures.byWhite : captures.byBlack;
+  const topLead = topIsBlack ? captures.blackLead : captures.whiteLead;
+  const bottomLead = topIsBlack ? captures.whiteLead : captures.blackLead;
+
   return (
     <div className="game-room">
       <div className="game-bg" aria-hidden />
@@ -432,6 +440,9 @@ export function GameRoom({
             present={!!(topIsBlack ? black : white)}
             clockMs={topIsBlack ? clocks.b : clocks.w}
             showClock={state.status !== "waiting"}
+            captured={topCaptures}
+            materialLead={topLead}
+            pieceSet={pieceSet}
           />
           <MoveList pairs={movePairs} endRef={movesEndRef} />
           <PlayerCard
@@ -447,6 +458,9 @@ export function GameRoom({
             present={!!(topIsBlack ? white : black)}
             clockMs={topIsBlack ? clocks.w : clocks.b}
             showClock={state.status !== "waiting"}
+            captured={bottomCaptures}
+            materialLead={bottomLead}
+            pieceSet={pieceSet}
           />
           <GameChat
             messages={chatMessages}
@@ -536,6 +550,14 @@ export function GameRoom({
   );
 }
 
+const PIECE_NAMES: Record<CapturedPiece["type"], string> = {
+  q: "queen",
+  r: "rook",
+  b: "bishop",
+  n: "knight",
+  p: "pawn",
+};
+
 function PlayerCard({
   label,
   name,
@@ -545,6 +567,9 @@ function PlayerCard({
   present,
   clockMs,
   showClock,
+  captured,
+  materialLead,
+  pieceSet,
 }: {
   label: string;
   name: string;
@@ -554,9 +579,16 @@ function PlayerCard({
   present: boolean;
   clockMs: number;
   showClock: boolean;
+  captured: CapturedPiece[];
+  materialLead: number;
+  pieceSet: PieceSetId;
 }) {
   const low = clockMs > 0 && clockMs < 30_000;
   const flat = clockMs <= 0;
+  const showCaptures = captured.length > 0 || materialLead > 0;
+  const captureLabel = captured
+    .map((piece) => `${piece.color === "w" ? "white" : "black"} ${PIECE_NAMES[piece.type]}`)
+    .join(", ");
 
   return (
     <div
@@ -576,6 +608,23 @@ function PlayerCard({
           aria-label={`${label} clock`}
         >
           {formatClock(clockMs)}
+        </div>
+      )}
+      {showCaptures && (
+        <div
+          className="captured-row"
+          aria-label={
+            captured.length
+              ? `Captured ${captureLabel}${materialLead > 0 ? `, material +${materialLead}` : ""}`
+              : `Material +${materialLead}`
+          }
+        >
+          {captured.map((piece, index) => (
+            <span className="captured-piece" key={`${piece.color}-${piece.type}-${index}`} title={PIECE_NAMES[piece.type]}>
+              <ChessPiece type={piece.type} color={piece.color} pieceSet={pieceSet} />
+            </span>
+          ))}
+          {materialLead > 0 && <span className="material-lead">+{materialLead}</span>}
         </div>
       )}
       {active && <span className="turn-pulse" aria-hidden />}
