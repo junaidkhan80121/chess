@@ -97,7 +97,7 @@ export function GameChat({ messages, myColor, disabled, onSend }: Props) {
             <input
               value={text}
               onChange={(e) => setText(e.target.value.slice(0, 120))}
-              placeholder={disabled ? "Reconnecting…" : "Message opponent…"}
+              placeholder={disabled ? "Reconnecting…" : "Message…"}
               maxLength={120}
               disabled={disabled}
               autoComplete="off"
