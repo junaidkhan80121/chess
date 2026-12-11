@@ -196,7 +196,7 @@
   background: var(--danger-soft);
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1199px) {
   .video-stage {
     flex-direction: row;
     min-height: 160px;
