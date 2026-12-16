@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import type { ChatMessage, Color, RoomState } from "./types";
+import type { ChatMessage, Color, PlayerProfile, RoomState } from "./types";
 import type { AiDifficulty, IncrementSec, TimeControlMin } from "./timeControls";
 import { playSound } from "./sounds";
-import { getPlayerId, saveCachedRating } from "./playerId";
+import { getPlayerId, loadDisplayName, saveCachedRating, saveDisplayName } from "./playerId";
 
 export interface CreateRoomOpts {
   playerName: string;
@@ -58,6 +58,7 @@ export function useGameSocket() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [queueWaiting, setQueueWaiting] = useState<number | null>(null);
   const [myRating, setMyRating] = useState<number | null>(null);
+  const [profile, setProfile] = useState<PlayerProfile>(() => ({ name: loadDisplayName() }));
   const pendingJoin = useRef<((res: JoinResult) => void) | null>(null);
   const roomIdRef = useRef<string | null>(null);
   const myColorRef = useRef<Color | null>(null);
@@ -84,23 +85,37 @@ export function useGameSocket() {
     pendingJoin.current = null;
   }, []);
 
+  const applyServerProfile = useCallback((res: { rating?: number; name?: string } | undefined, socket?: Socket) => {
+    if (typeof res?.rating === "number") {
+      setMyRating(res.rating);
+      saveCachedRating(res.rating);
+    }
+    const remote = typeof res?.name === "string" ? res.name.trim().slice(0, 20) : "";
+    const local = loadDisplayName();
+    if (!local && remote) {
+      saveDisplayName(remote);
+      setProfile({ name: remote });
+      return;
+    }
+    if (local && local !== remote && socket?.connected) {
+      socket.emit("save-profile", { playerId: getPlayerId(), name: local });
+    }
+  }, []);
+
   const attachHandlers = useCallback(
     (socket: Socket) => {
       socket.on("connect", () => {
         setConnected(true);
         setError(null);
-        socket.emit("get-rating", { playerId: getPlayerId() }, (res: { rating?: number }) => {
-          if (typeof res?.rating === "number") {
-            setMyRating(res.rating);
-            saveCachedRating(res.rating);
-          }
+        socket.emit("get-rating", { playerId: getPlayerId() }, (res: { rating?: number; name?: string }) => {
+          applyServerProfile(res, socket);
         });
         // Auto-reclaim seat after reconnect
         const roomId = roomIdRef.current;
         if (roomId && myColorRef.current) {
           const seat = loadSeat(roomId);
           if (seat) {
-            const name = localStorage.getItem("blade-chess-name") || "Player";
+            const name = loadDisplayName() || "Player";
             socket.emit(
               "join-room",
               { roomId, playerName: name, seatToken: seat.token },
@@ -160,7 +175,7 @@ export function useGameSocket() {
         }
       });
     },
-    [applyJoin]
+    [applyJoin, applyServerProfile]
   );
 
   useEffect(() => {
@@ -355,11 +370,8 @@ export function useGameSocket() {
     myColorRef.current = null;
     setRoomState(null);
     setQueueWaiting(null);
-    socket?.emit("get-rating", { playerId: getPlayerId() }, (res: { rating?: number }) => {
-      if (typeof res?.rating === "number") {
-        setMyRating(res.rating);
-        saveCachedRating(res.rating);
-      }
+    socket?.emit("get-rating", { playerId: getPlayerId() }, (res: { rating?: number; name?: string }) => {
+      applyServerProfile(res, socket ?? undefined);
     });
     setMyColor(null);
     setIsSpectator(false);
@@ -371,6 +383,16 @@ export function useGameSocket() {
     window.history.replaceState({}, "", url.pathname);
 
     // Stay on same socket; leave-room already cleared server seat
+  }, [applyServerProfile]);
+
+  const updateProfile = useCallback((name: string) => {
+    const trimmed = name.trim().slice(0, 20);
+    if (!trimmed) return;
+    saveDisplayName(trimmed);
+    setProfile({ name: trimmed });
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    socket.emit("save-profile", { playerId: getPlayerId(), name: trimmed });
   }, []);
 
   return {
@@ -388,6 +410,8 @@ export function useGameSocket() {
     cancelQueue,
     queueWaiting,
     myRating,
+    profile,
+    updateProfile,
     makeMove,
     resign,
     offerDraw,
