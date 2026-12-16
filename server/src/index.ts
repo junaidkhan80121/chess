@@ -8,7 +8,7 @@ import path from "path";
 import { existsSync } from "fs";
 import { fileURLToPath } from "url";
 import { botAcceptsDraw, pickAiMove, type AiDifficulty } from "./ai.js";
-import { applyRatedResult, getRating } from "./ratings.js";
+import { applyRatedResult, getRating, setProfileName } from "./ratings.js";
 
 const PORT = Number(process.env.PORT) || 3001;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -664,7 +664,24 @@ io.on("connection", (socket: Socket) => {
         return;
       }
       const rec = getRating(id);
-      ack?.({ ok: true, rating: rec.rating, games: rec.games });
+      ack?.({ ok: true, rating: rec.rating, games: rec.games, name: rec.name ?? "" });
+    }
+  );
+
+  socket.on(
+    "save-profile",
+    ({ playerId, name }: { playerId?: string; name?: string }, ack?: (res: unknown) => void) => {
+      const id = parsePlayerId(playerId);
+      if (!id) {
+        ack?.({ ok: false, error: "Missing player id" });
+        return;
+      }
+      const rec = setProfileName(id, typeof name === "string" ? name : "");
+      if (!rec?.name) {
+        ack?.({ ok: false, error: "Enter a name" });
+        return;
+      }
+      ack?.({ ok: true, name: rec.name, rating: rec.rating, games: rec.games });
     }
   );
 
