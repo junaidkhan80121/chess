@@ -42,3 +42,7 @@ export interface RoomState {
   rated: boolean;
   ratingDelta: { w: number; b: number } | null;
 }
+
+export interface PlayerProfile {
+  name: string;
+}
