@@ -8,6 +8,8 @@ import {
   type TimeControlMin,
 } from "./timeControls";
 import { loadCachedRating } from "./playerId";
+import type { PlayerProfile } from "./types";
+import { ProfileSheet } from "./ProfileSheet";
 import "./Lobby.css";
 
 export interface CreateOptions {
@@ -27,6 +29,8 @@ interface Props {
   onCancelQueue: () => void;
   queueWaiting: number | null;
   myRating: number | null;
+  profile: PlayerProfile;
+  onSaveProfile: (name: string) => void;
   initialCode?: string;
 }
 
@@ -39,9 +43,12 @@ export function Lobby({
   onCancelQueue,
   queueWaiting,
   myRating,
+  profile,
+  onSaveProfile,
   initialCode,
 }: Props) {
-  const [name, setName] = useState(() => localStorage.getItem("blade-chess-name") || "");
+  const [name, setName] = useState(profile.name);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [roomCode, setRoomCode] = useState(initialCode || "");
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"create" | "join" | "ai" | "rated">(initialCode ? "join" : "create");
@@ -68,6 +75,10 @@ export function Lobby({
   }, [initialCode]);
 
   useEffect(() => {
+    setName(profile.name);
+  }, [profile.name]);
+
+  useEffect(() => {
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setInstallEvent(e as BeforeInstallPromptEvent);
@@ -78,17 +89,17 @@ export function Lobby({
 
   useEffect(() => {
     if (!initialCode || !connected || autoTried || busy) return;
-    const saved = localStorage.getItem("blade-chess-name");
+    const saved = profile.name;
     if (!saved) return;
     setAutoTried(true);
     setBusy(true);
     void onJoin(initialCode, saved).finally(() => setBusy(false));
-  }, [initialCode, connected, autoTried, busy, onJoin]);
+  }, [initialCode, connected, autoTried, busy, onJoin, profile.name]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim() || "Player";
-    localStorage.setItem("blade-chess-name", trimmed);
+    onSaveProfile(trimmed);
     localStorage.setItem("blade-chess-time", String(timeControlMin));
     localStorage.setItem("blade-chess-inc", String(incrementSec));
     localStorage.setItem("blade-chess-ai", aiDifficulty);
@@ -138,6 +149,9 @@ export function Lobby({
           Play a friend, find a rated match, or practice against the bot.
         </p>
         <p className="lobby-rating">Your rating · {ratingLabel}</p>
+        <button type="button" className="lobby-profile-btn" onClick={() => setProfileOpen(true)}>
+          {profile.name || "Set your name"}
+        </button>
       </header>
 
       <form className="lobby-panel" onSubmit={handleSubmit}>
@@ -310,6 +324,16 @@ export function Lobby({
               : "Creator picks the clock; joiner inherits it. Flagging loses on time."}
         </p>
       </form>
+
+      <ProfileSheet
+        open={profileOpen}
+        name={profile.name}
+        onClose={() => setProfileOpen(false)}
+        onSave={(next) => {
+          onSaveProfile(next);
+          setProfileOpen(false);
+        }}
+      />
     </div>
   );
 }
