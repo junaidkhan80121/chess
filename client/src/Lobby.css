@@ -66,6 +66,24 @@
   color: var(--accent-ink);
 }
 
+.lobby-profile-btn {
+  margin-top: 0.7rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.lobby-profile-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
 .lobby-panel {
   position: relative;
   z-index: 1;
