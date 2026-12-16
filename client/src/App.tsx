@@ -23,6 +23,8 @@ export default function App() {
     cancelQueue,
     queueWaiting,
     myRating,
+    profile,
+    updateProfile,
     makeMove,
     resign,
     offerDraw,
@@ -69,6 +71,8 @@ export default function App() {
         onCancelQueue={cancelQueue}
         queueWaiting={queueWaiting}
         myRating={myRating}
+        profile={profile}
+        onSaveProfile={updateProfile}
         initialCode={inviteCode}
       />
     );
