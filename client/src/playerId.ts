@@ -1,5 +1,6 @@
 const KEY = "blade-chess-player-id";
 const RATING_KEY = "blade-chess-rating";
+const NAME_KEY = "blade-chess-name";
 
 export function getPlayerId(): string {
   let id = localStorage.getItem(KEY);
@@ -8,6 +9,16 @@ export function getPlayerId(): string {
     localStorage.setItem(KEY, id);
   }
   return id;
+}
+
+export function loadDisplayName(): string {
+  return localStorage.getItem(NAME_KEY)?.trim().slice(0, 20) || "";
+}
+
+export function saveDisplayName(name: string) {
+  const trimmed = name.trim().slice(0, 20);
+  if (!trimmed) return;
+  localStorage.setItem(NAME_KEY, trimmed);
 }
 
 export function loadCachedRating(): number {
