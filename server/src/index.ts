@@ -244,8 +244,14 @@ function whiteScoreFromResult(result: string | null): number | null {
   return null;
 }
 
+function attachPlayerRating(player: Player, playerId: string | undefined) {
+  if (!playerId || player.isBot) return;
+  player.playerId = playerId;
+  player.rating = getRating(playerId).rating;
+}
+
 function maybeApplyRatings(room: Room) {
-  if (!room.rated || room.ratingApplied || room.vsAi) return;
+  if (room.ratingApplied || room.vsAi) return;
   const { status, result } = getGameStatus(room);
   if (status !== "ended") return;
   if (room.chess.history().length === 0) {
@@ -254,7 +260,7 @@ function maybeApplyRatings(room: Room) {
   }
   const white = room.players.find((p) => p.color === "w");
   const black = room.players.find((p) => p.color === "b");
-  if (!white?.playerId || !black?.playerId) {
+  if (!white?.playerId || !black?.playerId || white.playerId === black.playerId) {
     room.ratingApplied = true;
     return;
   }
@@ -734,12 +740,14 @@ io.on("connection", (socket: Socket) => {
     (
       {
         playerName,
+        playerId,
         timeControlMin,
         incrementSec,
         vsAi,
         aiDifficulty,
       }: {
         playerName: string;
+        playerId?: string;
         timeControlMin?: number;
         incrementSec?: number;
         vsAi?: boolean;
@@ -754,9 +762,11 @@ io.on("connection", (socket: Socket) => {
       const difficulty = parseAiDifficulty(aiDifficulty);
       const roomId = generateRoomCode();
       const token = newSeatToken();
+      const creator: Player = { id: socket.id, name, color: "w", token, connected: true };
+      attachPlayerRating(creator, parsePlayerId(playerId));
       const room: Room = {
         id: roomId,
-        players: [{ id: socket.id, name, color: "w", token, connected: true }],
+        players: [creator],
         chess: new Chess(),
         spectators: [],
         createdAt: Date.now(),
@@ -815,8 +825,9 @@ io.on("connection", (socket: Socket) => {
       {
         roomId,
         playerName,
+        playerId,
         seatToken,
-      }: { roomId: string; playerName: string; seatToken?: string },
+      }: { roomId: string; playerName: string; playerId?: string; seatToken?: string },
       ack?: (res: unknown) => void
     ) => {
       const code = (roomId || "").trim().toUpperCase();
@@ -829,6 +840,7 @@ io.on("connection", (socket: Socket) => {
       }
 
       const name = (playerName || "Player").trim().slice(0, 20) || "Player";
+      const joiningId = parsePlayerId(playerId);
 
       // Reclaim seat by token (reconnect)
       if (seatToken) {
@@ -837,6 +849,7 @@ io.on("connection", (socket: Socket) => {
           seat.id = socket.id;
           seat.connected = true;
           if (name && name !== "Player") seat.name = name;
+          if (!seat.playerId) attachPlayerRating(seat, joiningId);
           clearDisconnectTimer(room, seat.color);
           socket.join(code);
           socket.data.roomId = code;
@@ -885,6 +898,7 @@ io.on("connection", (socket: Socket) => {
       if (nameMatch) {
         nameMatch.id = socket.id;
         nameMatch.connected = true;
+        if (!nameMatch.playerId) attachPlayerRating(nameMatch, joiningId);
         clearDisconnectTimer(room, nameMatch.color);
         socket.join(code);
         socket.data.roomId = code;
@@ -926,7 +940,9 @@ io.on("connection", (socket: Socket) => {
 
       const color: Color = room.players[0]?.color === "w" ? "b" : "w";
       const token = newSeatToken();
-      room.players.push({ id: socket.id, name, color, token, connected: true });
+      const joiner: Player = { id: socket.id, name, color, token, connected: true };
+      attachPlayerRating(joiner, joiningId);
+      room.players.push(joiner);
       socket.join(code);
       socket.data.roomId = code;
       socket.data.playerName = name;
