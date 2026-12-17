@@ -4,11 +4,12 @@ import "./ProfileSheet.css";
 interface Props {
   open: boolean;
   name: string;
+  rating: number;
   onClose: () => void;
   onSave: (name: string) => void;
 }
 
-export function ProfileSheet({ open, name, onClose, onSave }: Props) {
+export function ProfileSheet({ open, name, rating, onClose, onSave }: Props) {
   const titleId = useId();
   const [draft, setDraft] = useState(name);
 
@@ -46,6 +47,7 @@ export function ProfileSheet({ open, name, onClose, onSave }: Props) {
       >
         <h2 id={titleId}>Profile</h2>
         <p className="profile-copy">This name is shown to opponents when you create, join, or queue.</p>
+        <p className="profile-rating">Elo · {rating}</p>
         <label className="field">
           <span>Display name</span>
           <input
