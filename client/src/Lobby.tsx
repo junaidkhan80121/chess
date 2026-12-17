@@ -150,7 +150,7 @@ export function Lobby({
         </p>
         <p className="lobby-rating">Your rating · {ratingLabel}</p>
         <button type="button" className="lobby-profile-btn" onClick={() => setProfileOpen(true)}>
-          {profile.name || "Set your name"}
+          {profile.name || "Set your name"} · {ratingLabel}
         </button>
       </header>
 
@@ -321,13 +321,14 @@ export function Lobby({
             ? "You play White. Fischer increment adds time after each of your moves."
             : mode === "rated"
               ? "Matched by time control and rating. Results update your Elo."
-              : "Creator picks the clock; joiner inherits it. Flagging loses on time."}
+              : "Creator picks the clock; joiner inherits it. Finished games update both players' Elo."}
         </p>
       </form>
 
       <ProfileSheet
         open={profileOpen}
         name={profile.name}
+        rating={ratingLabel}
         onClose={() => setProfileOpen(false)}
         onSave={(next) => {
           onSaveProfile(next);
