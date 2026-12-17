@@ -270,6 +270,28 @@
   white-space: nowrap;
 }
 
+.player-rating {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.rating-up {
+  color: var(--ok);
+}
+
+.rating-down {
+  color: var(--danger);
+}
+
+.rating-result {
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .player-clock {
   font-variant-numeric: tabular-nums;
   font-size: 1.1rem;
@@ -748,6 +770,10 @@
     min-height: 96px;
     justify-content: center;
     gap: 0.45rem;
+  }
+
+  .player-rating {
+    margin-left: 0;
   }
 
   .captured-piece {
