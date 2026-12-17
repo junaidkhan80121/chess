@@ -440,6 +440,12 @@ export function GameRoom({
             present={!!(topIsBlack ? black : white)}
             clockMs={topIsBlack ? clocks.b : clocks.w}
             showClock={state.status !== "waiting"}
+            rating={(topIsBlack ? black : white)?.rating}
+            ratingDelta={
+              state.status === "ended" && state.ratingDelta
+                ? state.ratingDelta[topIsBlack ? "b" : "w"]
+                : null
+            }
             captured={topCaptures}
             materialLead={topLead}
             pieceSet={pieceSet}
@@ -458,6 +464,12 @@ export function GameRoom({
             present={!!(topIsBlack ? white : black)}
             clockMs={topIsBlack ? clocks.w : clocks.b}
             showClock={state.status !== "waiting"}
+            rating={(topIsBlack ? white : black)?.rating}
+            ratingDelta={
+              state.status === "ended" && state.ratingDelta
+                ? state.ratingDelta[topIsBlack ? "w" : "b"]
+                : null
+            }
             captured={bottomCaptures}
             materialLead={bottomLead}
             pieceSet={pieceSet}
@@ -483,11 +495,15 @@ export function GameRoom({
           {myRematchVote && state.status === "ended" && (
             <p className="status-sub">Waiting for opponent to rematch…</p>
           )}
-          {state.status === "ended" && state.rated && state.ratingDelta && myColor && (
-            <p className="status-sub">
-              Rating {state.ratingDelta[myColor] >= 0 ? "+" : ""}
-              {state.ratingDelta[myColor]}
+          {state.status === "ended" && state.ratingDelta && myColor && (
+            <p className="status-sub rating-result">
+              Elo {state.players.find((p) => p.color === myColor)?.rating ?? "—"}{" "}
+              ({state.ratingDelta[myColor] >= 0 ? "+" : ""}
+              {state.ratingDelta[myColor]})
             </p>
+          )}
+          {state.status === "ended" && state.vsAi && (
+            <p className="status-sub">Practice games do not change Elo.</p>
           )}
           {error && <p className="status-error">{error}</p>}
         </div>
@@ -567,6 +583,8 @@ function PlayerCard({
   present,
   clockMs,
   showClock,
+  rating,
+  ratingDelta,
   captured,
   materialLead,
   pieceSet,
@@ -579,6 +597,8 @@ function PlayerCard({
   present: boolean;
   clockMs: number;
   showClock: boolean;
+  rating?: number;
+  ratingDelta: number | null;
   captured: CapturedPiece[];
   materialLead: number;
   pieceSet: PieceSetId;
@@ -601,6 +621,18 @@ function PlayerCard({
         <span className="player-name">{name}</span>
         {you && <span className="you-badge">You</span>}
         {present && !connected && <span className="offline-badge">Offline</span>}
+        {typeof rating === "number" && (
+          <span className="player-rating">
+            {rating}
+            {ratingDelta != null && (
+              <span className={ratingDelta >= 0 ? "rating-up" : "rating-down"}>
+                {" "}
+                {ratingDelta >= 0 ? "+" : ""}
+                {ratingDelta}
+              </span>
+            )}
+          </span>
+        )}
       </div>
       {showClock && (
         <div
