@@ -118,7 +118,7 @@ export function useGameSocket() {
             const name = loadDisplayName() || "Player";
             socket.emit(
               "join-room",
-              { roomId, playerName: name, seatToken: seat.token },
+              { roomId, playerName: name, playerId: getPlayerId(), seatToken: seat.token },
               (res: JoinResult) => {
                 if (res.ok && res.state) applyJoin(res);
               }
@@ -152,7 +152,7 @@ export function useGameSocket() {
       });
       const syncRating = (state: RoomState) => {
         setRoomState(state);
-        if (state.status === "ended" && state.rated && myColorRef.current) {
+        if (state.status === "ended" && state.ratingDelta && myColorRef.current) {
           const me = state.players.find((p) => p.color === myColorRef.current);
           if (typeof me?.rating === "number") {
             setMyRating(me.rating);
@@ -213,6 +213,7 @@ export function useGameSocket() {
           "create-room",
           {
             playerName: opts.playerName,
+            playerId: getPlayerId(),
             timeControlMin: opts.timeControlMin ?? 10,
             incrementSec: opts.incrementSec ?? 0,
             vsAi: !!opts.vsAi,
@@ -296,7 +297,7 @@ export function useGameSocket() {
         const seat = loadSeat(code);
         socket.emit(
           "join-room",
-          { roomId: code, playerName, seatToken: seat?.token },
+          { roomId: code, playerName, playerId: getPlayerId(), seatToken: seat?.token },
           (res: JoinResult) => {
             if (pendingJoin.current) applyJoin(res);
           }
