@@ -335,6 +335,10 @@ export function useGameSocket() {
     socketRef.current?.emit("resign");
   }, []);
 
+  const abortGame = useCallback(() => {
+    socketRef.current?.emit("abort");
+  }, []);
+
   const offerDraw = useCallback(() => {
     socketRef.current?.emit("offer-draw");
   }, []);
@@ -415,6 +419,7 @@ export function useGameSocket() {
     updateProfile,
     makeMove,
     resign,
+    abortGame,
     offerDraw,
     declineDraw,
     requestTakeback,

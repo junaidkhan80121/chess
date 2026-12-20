@@ -27,6 +27,7 @@ export default function App() {
     updateProfile,
     makeMove,
     resign,
+    abortGame,
     offerDraw,
     declineDraw,
     requestTakeback,
@@ -87,6 +88,7 @@ export default function App() {
       error={error}
       onMove={makeMove}
       onResign={resign}
+      onAbort={abortGame}
       onOfferDraw={offerDraw}
       onDeclineDraw={declineDraw}
       onRequestTakeback={requestTakeback}

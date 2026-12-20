@@ -54,6 +54,12 @@
   color: #1e3a8a;
 }
 
+.banner.danger {
+  background: var(--danger-soft);
+  border: 1px solid #fecaca;
+  color: var(--danger-ink);
+}
+
 .banner-actions {
   display: flex;
   gap: 0.4rem;

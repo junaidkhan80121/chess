@@ -225,6 +225,24 @@ function bothSeated(room: Room): boolean {
   return room.players.length >= 2;
 }
 
+function endGame(room: Room, result: string) {
+  room.endedResult = result;
+  room.turnStartedAt = null;
+  room.drawOfferFrom = null;
+  room.takebackOfferFrom = null;
+  room.rematchVotes.clear();
+  clearAiTimer(room);
+}
+
+function abortIfUnstarted(room: Room): boolean {
+  if (room.chess.history().length > 0) return false;
+  applyClockTick(room);
+  if (room.endedResult) return true;
+  if (getGameStatus(room).status === "ended") return false;
+  endGame(room, "Game aborted");
+  return true;
+}
+
 function isPaused(room: Room): boolean {
   return bothSeated(room) && room.players.some((p) => !p.connected) && getGameStatus(room).status !== "ended";
 }
@@ -1125,6 +1143,18 @@ io.on("connection", (socket: Socket) => {
     }
   );
 
+  socket.on("abort", () => {
+    const roomId = socket.data.roomId as string | undefined;
+    if (!roomId) return;
+    const room = rooms.get(roomId);
+    if (!room) return;
+    const player = findPlayer(room, socket.id);
+    if (!player || player.isBot || !bothSeated(room)) return;
+    if (getGameStatus(room).status === "ended") return;
+    if (!abortIfUnstarted(room)) return;
+    broadcast(room);
+  });
+
   socket.on("resign", () => {
     const roomId = socket.data.roomId as string | undefined;
     if (!roomId) return;
@@ -1134,17 +1164,18 @@ io.on("connection", (socket: Socket) => {
     if (!player || !bothSeated(room)) return;
     if (getGameStatus(room).status === "ended") return;
 
+    if (room.chess.history().length === 0) {
+      if (abortIfUnstarted(room)) broadcast(room);
+      return;
+    }
+
     applyClockTick(room);
     if (room.endedResult) {
       broadcast(room);
       return;
     }
     const winner = player.color === "w" ? "Black" : "White";
-    room.endedResult = `${player.name} resigned — ${winner} wins`;
-    room.turnStartedAt = null;
-    room.drawOfferFrom = null;
-    room.takebackOfferFrom = null;
-    room.rematchVotes.clear();
+    endGame(room, `${player.name} resigned — ${winner} wins`);
     broadcast(room);
   });
 

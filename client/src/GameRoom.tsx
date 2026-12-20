@@ -55,6 +55,7 @@ interface Props {
   error: string | null;
   onMove: (from: string, to: string, promotion?: string) => Promise<{ ok: boolean }>;
   onResign: () => void;
+  onAbort: () => void;
   onOfferDraw: () => void;
   onDeclineDraw: () => void;
   onRequestTakeback: () => void;
@@ -74,6 +75,7 @@ export function GameRoom({
   error,
   onMove,
   onResign,
+  onAbort,
   onOfferDraw,
   onDeclineDraw,
   onRequestTakeback,
@@ -89,6 +91,7 @@ export function GameRoom({
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => loadBoardTheme());
   const [pieceSet, setPieceSet] = useState<PieceSetId>(() => loadPieceSet());
   const [flipped, setFlipped] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
   const movesEndRef = useRef<HTMLLIElement | null>(null);
   const soundKeyRef = useRef<string | null>(null);
   const lowTickRef = useRef(false);
@@ -236,6 +239,27 @@ export function GameRoom({
   const rematchWaiting =
     state.status === "ended" && state.rematchVotes.length === 1 && !myRematchVote;
   const showEval = isSpectator || state.status === "ended";
+  const canAbort =
+    !isSpectator && state.status === "playing" && state.moves.length === 0;
+  const canResign =
+    !isSpectator &&
+    state.status === "playing" &&
+    !state.paused &&
+    state.moves.length > 0;
+  const gameAborted = state.status === "ended" && !!state.result?.toLowerCase().includes("abort");
+
+  useEffect(() => {
+    if (!canResign) setConfirmResign(false);
+  }, [canResign]);
+
+  useEffect(() => {
+    if (!confirmResign) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmResign(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmResign]);
 
   let statusText = "";
   if (!connected) statusText = "Reconnecting…";
@@ -375,6 +399,27 @@ export function GameRoom({
         </div>
       )}
 
+      {confirmResign && (
+        <div className="banner danger" role="dialog" aria-label="Confirm resign">
+          <span>Resign this game?</span>
+          <div className="banner-actions">
+            <button
+              type="button"
+              className="ghost-btn danger"
+              onClick={() => {
+                setConfirmResign(false);
+                onResign();
+              }}
+            >
+              Resign
+            </button>
+            <button type="button" className="ghost-btn" onClick={() => setConfirmResign(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       {incomingTakeback && (
         <div className="banner draw" role="dialog" aria-label="Takeback offer">
           <span>Opponent wants a takeback</span>
@@ -505,6 +550,9 @@ export function GameRoom({
           {state.status === "ended" && state.vsAi && (
             <p className="status-sub">Practice games do not change Elo.</p>
           )}
+          {gameAborted && !state.vsAi && (
+            <p className="status-sub">Aborted games do not change Elo.</p>
+          )}
           {error && <p className="status-error">{error}</p>}
         </div>
 
@@ -545,10 +593,22 @@ export function GameRoom({
               >
                 {myDrawOffer ? "Draw offered" : "Offer draw"}
               </button>
-              <button type="button" className="ghost-btn danger" onClick={onResign}>
-                Resign
-              </button>
             </>
+          )}
+          {canAbort && (
+            <button type="button" className="ghost-btn danger" onClick={onAbort}>
+              Abort
+            </button>
+          )}
+          {canResign && (
+            <button
+              type="button"
+              className="ghost-btn danger"
+              onClick={() => setConfirmResign(true)}
+              aria-expanded={confirmResign}
+            >
+              Resign
+            </button>
           )}
           {!isSpectator && state.status === "ended" && (
             <button
