@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Socket } from "socket.io-client";
-import { ChessBoard } from "./ChessBoard";
+import { ChessBoard, type ChessBoardHandle } from "./ChessBoard";
 import { summarizeCaptures, type CapturedPiece } from "./captured";
 import { ChessPiece } from "./pieces";
-import { GameChat } from "./GameChat";
+import { GameChat, type GameChatHandle } from "./GameChat";
 import { VideoCall } from "./VideoCall";
 import {
   BOARD_THEMES,
@@ -24,6 +24,22 @@ import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
 import { useVideoCall } from "./useVideoCall";
 import type { ChatMessage, Color, RoomState } from "./types";
 import "./GameRoom.css";
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+const SHORTCUTS = [
+  { keys: "F", action: "Flip the board" },
+  { keys: "M", action: "Mute or unmute sounds" },
+  { keys: "C", action: "Focus chat" },
+  { keys: "P", action: "Copy PGN" },
+  { keys: "Q / R / B / N", action: "Choose a promotion piece" },
+  { keys: "Esc", action: "Cancel selection, promotion, premove, or resign" },
+  { keys: "?", action: "Show this shortcut list" },
+] as const;
 
 function useLiveClocks(state: RoomState): { w: number; b: number } {
   const [now, setNow] = useState(() => Date.now());
@@ -92,7 +108,10 @@ export function GameRoom({
   const [pieceSet, setPieceSet] = useState<PieceSetId>(() => loadPieceSet());
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const movesEndRef = useRef<HTMLLIElement | null>(null);
+  const boardRef = useRef<ChessBoardHandle | null>(null);
+  const chatRef = useRef<GameChatHandle | null>(null);
   const soundKeyRef = useRef<string | null>(null);
   const lowTickRef = useRef(false);
   const clocks = useLiveClocks(state);
@@ -253,13 +272,72 @@ export function GameRoom({
   }, [canResign]);
 
   useEffect(() => {
-    if (!confirmResign) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setConfirmResign(false);
+      if (event.defaultPrevented || event.repeat) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (event.key === "Escape") {
+        if (isTypingTarget(event.target)) {
+          (event.target as HTMLElement).blur();
+          event.preventDefault();
+          return;
+        }
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+          event.preventDefault();
+          return;
+        }
+        if (confirmResign) {
+          setConfirmResign(false);
+          event.preventDefault();
+          return;
+        }
+        if (boardRef.current?.cancelInteraction()) event.preventDefault();
+        return;
+      }
+
+      if (isTypingTarget(event.target)) return;
+      if (shortcutsOpen && event.key !== "?" && !(event.key === "/" && event.shiftKey)) {
+        return;
+      }
+
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      if (key === "f") {
+        event.preventDefault();
+        setFlipped((v) => !v);
+        return;
+      }
+      if (key === "m") {
+        event.preventDefault();
+        const next = !muted;
+        setMuted(next);
+        setMutedUi(next);
+        return;
+      }
+      if (key === "c") {
+        event.preventDefault();
+        chatRef.current?.focusInput();
+        return;
+      }
+      if (key === "p") {
+        if (state.moves.length === 0) return;
+        event.preventDefault();
+        void copyPgn();
+        return;
+      }
+      if (event.key === "?" || (event.key === "/" && event.shiftKey)) {
+        event.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+      if (key === "q" || key === "r" || key === "b" || key === "n") {
+        if (boardRef.current?.choosePromotion(key)) event.preventDefault();
+      }
     };
+
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirmResign]);
+  }, [confirmResign, shortcutsOpen, state.moves.length, muted]);
 
   let statusText = "";
   if (!connected) statusText = "Reconnecting…";
@@ -368,9 +446,18 @@ export function GameRoom({
             setMutedUi(next);
           }}
           aria-pressed={muted}
-          title={muted ? "Unmute sounds" : "Mute sounds"}
+          title={muted ? "Unmute sounds (M)" : "Mute sounds (M)"}
         >
           {muted ? "Muted" : "Sound"}
+        </button>
+        <button
+          type="button"
+          className="leave-btn"
+          onClick={() => setShortcutsOpen(true)}
+          title="Keyboard shortcuts (?)"
+          aria-haspopup="dialog"
+        >
+          Keys
         </button>
         <button type="button" className="leave-btn" onClick={onLeave}>
           Leave
@@ -460,6 +547,7 @@ export function GameRoom({
           <div className="board-with-eval">
             <EvalBar fen={state.fen} active={showEval} orientation={boardOrientation} />
             <ChessBoard
+              ref={boardRef}
               state={state}
               myColor={myColor}
               isSpectator={isSpectator}
@@ -520,6 +608,7 @@ export function GameRoom({
             pieceSet={pieceSet}
           />
           <GameChat
+            ref={chatRef}
             messages={chatMessages}
             myColor={myColor}
             disabled={!connected}
@@ -562,7 +651,7 @@ export function GameRoom({
             className="ghost-btn"
             onClick={() => setFlipped((v) => !v)}
             aria-pressed={flipped}
-            title="Flip board"
+            title="Flip board (F)"
           >
             Flip board
           </button>
@@ -571,7 +660,7 @@ export function GameRoom({
             className="ghost-btn"
             onClick={() => void copyPgn()}
             disabled={state.moves.length === 0}
-            title="Copy PGN"
+            title="Copy PGN (P)"
           >
             {copied === "pgn" ? "PGN copied" : "Copy PGN"}
           </button>
@@ -622,6 +711,37 @@ export function GameRoom({
           )}
         </div>
       </footer>
+
+      {shortcutsOpen && (
+        <div
+          className="shortcut-overlay"
+          role="presentation"
+          onClick={() => setShortcutsOpen(false)}
+        >
+          <div
+            className="shortcut-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Keyboard shortcuts"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="shortcut-head">
+              <h2>Keyboard shortcuts</h2>
+              <button type="button" className="ghost-btn" onClick={() => setShortcutsOpen(false)}>
+                Close
+              </button>
+            </div>
+            <ul className="shortcut-list">
+              {SHORTCUTS.map((item) => (
+                <li key={item.keys}>
+                  <kbd>{item.keys}</kbd>
+                  <span>{item.action}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

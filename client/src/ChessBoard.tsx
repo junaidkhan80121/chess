@@ -1,5 +1,7 @@
 import {
+  forwardRef,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -32,6 +34,11 @@ interface Premovement {
   promotion?: string;
 }
 
+export interface ChessBoardHandle {
+  cancelInteraction: () => boolean;
+  choosePromotion: (piece: "q" | "r" | "b" | "n") => boolean;
+}
+
 const SPARKS = Array.from({ length: 12 }, (_, i) => ({
   angle: i * 30 + ((i * 17) % 13),
   dist: 0.45 + ((i * 7) % 5) * 0.09,
@@ -50,7 +57,7 @@ function fenForSide(fen: string, color: Color): string {
   return parts.join(" ");
 }
 
-export function ChessBoard({
+export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoard({
   state,
   myColor,
   isSpectator,
@@ -58,7 +65,7 @@ export function ChessBoard({
   theme = "walnut",
   pieceSet = "classic",
   orientation: orientationProp,
-}: Props) {
+}, ref) {
   const boardRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{
@@ -191,6 +198,36 @@ export function ChessBoard({
     setPendingPromotion(null);
     setDragOver(null);
   }
+
+  function choosePromotion(piece: "q" | "r" | "b" | "n"): boolean {
+    if (!pendingPromotion) return false;
+    if (pendingPromotion.asPremovement) {
+      queuePremovement(pendingPromotion.from, pendingPromotion.to, piece);
+    } else {
+      void attemptMove(pendingPromotion.from, pendingPromotion.to, piece);
+    }
+    return true;
+  }
+
+  useImperativeHandle(ref, () => ({
+    cancelInteraction() {
+      if (pendingPromotion) {
+        setPendingPromotion(null);
+        setSelected(null);
+        return true;
+      }
+      if (selected) {
+        setSelected(null);
+        return true;
+      }
+      if (premove) {
+        setPremovement(null);
+        return true;
+      }
+      return false;
+    },
+    choosePromotion,
+  }));
 
   function tryMoveOrPromo(from: string, to: string, asPremovement: boolean) {
     const movingPiece = boardMap.get(from);
@@ -544,13 +581,7 @@ export function ChessBoard({
                 key={p}
                 type="button"
                 className="promo-btn"
-                onClick={() => {
-                  if (pendingPromotion.asPremovement) {
-                    queuePremovement(pendingPromotion.from, pendingPromotion.to, p);
-                  } else {
-                    void attemptMove(pendingPromotion.from, pendingPromotion.to, p);
-                  }
-                }}
+                onClick={() => choosePromotion(p)}
               >
                 <ChessPiece type={p} color={myColor || "w"} pieceSet={pieceSet} />
               </button>
@@ -570,4 +601,4 @@ export function ChessBoard({
       )}
     </div>
   );
-}
+});

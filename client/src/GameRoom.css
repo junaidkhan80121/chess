@@ -911,6 +911,73 @@
   }
 }
 
+.shortcut-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.38);
+}
+
+.shortcut-sheet {
+  width: min(100%, 420px);
+  padding: 1rem 1.05rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.shortcut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.shortcut-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.shortcut-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.shortcut-list li {
+  display: grid;
+  grid-template-columns: 7.4rem 1fr;
+  gap: 0.65rem;
+  align-items: center;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.shortcut-list kbd {
+  display: inline-flex;
+  justify-content: center;
+  padding: 0.22rem 0.4rem;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+
 @media (max-height: 680px) and (min-width: 900px) {
   .game-header {
     margin-bottom: 0.45rem;

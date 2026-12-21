@@ -24,6 +24,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - **Rated matchmaking** — queue by clock and rating
 - Mobile polish and installable **PWA** (touch drag, larger targets, standalone display)
 - Drag-and-drop or click to move
+- Keyboard shortcuts: **F** flip, **M** mute, **C** chat, **P** copy PGN, **Q/R/B/N** promotion, **Esc** cancel, **?** help
 - On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from "react";
 import type { ChatMessage, Color } from "./types";
 import "./GameChat.css";
 
@@ -11,12 +11,33 @@ interface Props {
   onSend: (text: string) => void;
 }
 
-export function GameChat({ messages, myColor, disabled, onSend }: Props) {
+export interface GameChatHandle {
+  focusInput: () => void;
+}
+
+export const GameChat = forwardRef<GameChatHandle, Props>(function GameChat(
+  { messages, myColor, disabled, onSend },
+  ref
+) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const unseen = useRef(0);
   const [badge, setBadge] = useState(0);
+  const [focusTick, setFocusTick] = useState(0);
+
+  useImperativeHandle(ref, () => ({
+    focusInput() {
+      setOpen(true);
+      setFocusTick((n) => n + 1);
+    },
+  }));
+
+  useEffect(() => {
+    if (!focusTick || !open || disabled) return;
+    inputRef.current?.focus();
+  }, [focusTick, open, disabled]);
 
   useEffect(() => {
     if (open) {
@@ -95,6 +116,7 @@ export function GameChat({ messages, myColor, disabled, onSend }: Props) {
 
           <form className="chat-form" onSubmit={submit}>
             <input
+              ref={inputRef}
               value={text}
               onChange={(e) => setText(e.target.value.slice(0, 120))}
               placeholder={disabled ? "Reconnecting…" : "Message…"}
@@ -110,4 +132,4 @@ export function GameChat({ messages, myColor, disabled, onSend }: Props) {
       )}
     </section>
   );
-}
+});
