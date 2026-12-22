@@ -23,6 +23,7 @@ import { formatClock, timeControlLabel } from "./timeControls";
 import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
 import { useVideoCall } from "./useVideoCall";
 import type { ChatMessage, Color, RoomState } from "./types";
+import type { ColorMode } from "./colorMode";
 import "./GameRoom.css";
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -36,6 +37,7 @@ const SHORTCUTS = [
   { keys: "M", action: "Mute or unmute sounds" },
   { keys: "C", action: "Focus chat" },
   { keys: "P", action: "Copy PGN" },
+  { keys: "D", action: "Toggle dark mode" },
   { keys: "Q / R / B / N", action: "Choose a promotion piece" },
   { keys: "Esc", action: "Cancel selection, promotion, premove, or resign" },
   { keys: "?", action: "Show this shortcut list" },
@@ -81,6 +83,8 @@ interface Props {
   chatMessages: ChatMessage[];
   onSendChat: (text: string) => void;
   socket: Socket | null;
+  colorMode: ColorMode;
+  onToggleColorMode: () => void;
 }
 
 export function GameRoom({
@@ -101,6 +105,8 @@ export function GameRoom({
   chatMessages,
   onSendChat,
   socket,
+  colorMode,
+  onToggleColorMode,
 }: Props) {
   const [copied, setCopied] = useState<"code" | "link" | "pgn" | null>(null);
   const [muted, setMutedUi] = useState(() => isMuted());
@@ -449,6 +455,15 @@ export function GameRoom({
           title={muted ? "Unmute sounds (M)" : "Mute sounds (M)"}
         >
           {muted ? "Muted" : "Sound"}
+        </button>
+        <button
+          type="button"
+          className="leave-btn"
+          onClick={onToggleColorMode}
+          aria-pressed={colorMode === "dark"}
+          title={colorMode === "dark" ? "Switch to light mode (D)" : "Switch to dark mode (D)"}
+        >
+          {colorMode === "dark" ? "Light" : "Dark"}
         </button>
         <button
           type="button"

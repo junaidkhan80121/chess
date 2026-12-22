@@ -10,6 +10,7 @@ import {
 import { loadCachedRating } from "./playerId";
 import type { PlayerProfile } from "./types";
 import { ProfileSheet } from "./ProfileSheet";
+import type { ColorMode } from "./colorMode";
 import "./Lobby.css";
 
 export interface CreateOptions {
@@ -32,6 +33,8 @@ interface Props {
   profile: PlayerProfile;
   onSaveProfile: (name: string) => void;
   initialCode?: string;
+  colorMode: ColorMode;
+  onToggleColorMode: () => void;
 }
 
 export function Lobby({
@@ -46,6 +49,8 @@ export function Lobby({
   profile,
   onSaveProfile,
   initialCode,
+  colorMode,
+  onToggleColorMode,
 }: Props) {
   const [name, setName] = useState(profile.name);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -149,9 +154,20 @@ export function Lobby({
           Play a friend, find a rated match, or practice against the bot.
         </p>
         <p className="lobby-rating">Your rating · {ratingLabel}</p>
-        <button type="button" className="lobby-profile-btn" onClick={() => setProfileOpen(true)}>
-          {profile.name || "Set your name"} · {ratingLabel}
-        </button>
+        <div className="lobby-actions">
+          <button type="button" className="lobby-profile-btn" onClick={() => setProfileOpen(true)}>
+            {profile.name || "Set your name"} · {ratingLabel}
+          </button>
+          <button
+            type="button"
+            className="lobby-mode-btn"
+            onClick={onToggleColorMode}
+            aria-pressed={colorMode === "dark"}
+            title={colorMode === "dark" ? "Switch to light mode (D)" : "Switch to dark mode (D)"}
+          >
+            {colorMode === "dark" ? "Light" : "Dark"}
+          </button>
+        </div>
       </header>
 
       <form className="lobby-panel" onSubmit={handleSubmit}>

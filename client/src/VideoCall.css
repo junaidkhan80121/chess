@@ -120,7 +120,7 @@
   margin-bottom: 0.5rem;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
-  border: 1px solid #99f6e4;
+  border: 1px solid var(--accent-border);
   flex-shrink: 0;
 }
 
@@ -174,7 +174,7 @@
 .video-btn.start,
 .video-btn.accept {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: transparent;
 }
 
@@ -186,13 +186,13 @@
 .video-btn.decline,
 .video-btn.hangup {
   background: var(--danger-soft);
-  border-color: #fecaca;
+  border-color: var(--danger-border);
   color: var(--danger-ink);
 }
 
 .video-btn.toggle.off {
   color: var(--danger-ink);
-  border-color: #fecaca;
+  border-color: var(--danger-border);
   background: var(--danger-soft);
 }
 

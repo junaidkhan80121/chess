@@ -1,7 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Lobby, type CreateOptions } from "./Lobby";
 import { GameRoom } from "./GameRoom";
 import { useGameSocket } from "./useGameSocket";
+import { useColorMode } from "./useColorMode";
 
 function readInviteCode(): string | undefined {
   const code = new URLSearchParams(window.location.search).get("code");
@@ -10,6 +11,24 @@ function readInviteCode(): string | undefined {
 
 export default function App() {
   const [inviteCode, setInviteCode] = useState<string | undefined>(readInviteCode);
+  const { mode: colorMode, toggle: toggleColorMode } = useColorMode();
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key.length !== 1 || event.key.toLowerCase() !== "d") return;
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) return;
+      }
+      event.preventDefault();
+      toggleColorMode();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleColorMode]);
   const {
     socket,
     connected,
@@ -75,6 +94,8 @@ export default function App() {
         profile={profile}
         onSaveProfile={updateProfile}
         initialCode={inviteCode}
+        colorMode={colorMode}
+        onToggleColorMode={toggleColorMode}
       />
     );
   }
@@ -98,6 +119,8 @@ export default function App() {
       chatMessages={chatMessages}
       onSendChat={sendChat}
       socket={socket}
+      colorMode={colorMode}
+      onToggleColorMode={toggleColorMode}
     />
   );
 }

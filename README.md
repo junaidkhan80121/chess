@@ -16,6 +16,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Move history, draw offers, and mutual rematch
 - Abort before the first move (no Elo change) and resign with a confirmation step
 - Board themes: Walnut, Emerald, Midnight, Ivory, Rosewood, Slate (saved locally)
+- Light and dark mode for the site chrome, saved locally and defaulting to the system setting
 - Flip board, copy PGN, and pre-moves (queue a move on opponent’s turn)
 - Takeback requests (mutual accept; auto-accepted vs AI)
 - Piece sets: Classic / Modern / Mono
@@ -24,7 +25,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - **Rated matchmaking** — queue by clock and rating
 - Mobile polish and installable **PWA** (touch drag, larger targets, standalone display)
 - Drag-and-drop or click to move
-- Keyboard shortcuts: **F** flip, **M** mute, **C** chat, **P** copy PGN, **Q/R/B/N** promotion, **Esc** cancel, **?** help
+- Keyboard shortcuts: **F** flip, **M** mute, **C** chat, **P** copy PGN, **D** dark mode, **Q/R/B/N** promotion, **Esc** cancel, **?** help
 - On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync
 

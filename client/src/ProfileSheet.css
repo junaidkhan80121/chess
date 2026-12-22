@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background: rgba(11, 18, 32, 0.45);
+  background: var(--overlay);
 }
 
 .profile-sheet {
@@ -65,7 +65,7 @@
 .profile-save {
   border: none;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .profile-save:disabled {

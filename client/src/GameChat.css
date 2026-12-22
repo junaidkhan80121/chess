@@ -82,11 +82,11 @@
 }
 
 .chat-line.side-w .chat-name {
-  color: #334155;
+  color: var(--chat-white);
 }
 
 .chat-line.side-b .chat-name {
-  color: #475569;
+  color: var(--chat-black);
 }
 
 .chat-text {
@@ -113,7 +113,7 @@
 }
 
 .chat-quick-btn:hover:not(:disabled) {
-  border-color: #99f6e4;
+  border-color: var(--accent-border);
   color: var(--accent-ink);
   background: var(--accent-soft);
 }
@@ -157,7 +157,7 @@
   padding: 0.55rem 0.85rem;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   cursor: pointer;
 }

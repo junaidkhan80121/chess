@@ -44,19 +44,19 @@
 
 .banner.pause {
   background: var(--warn-soft);
-  border: 1px solid #fed7aa;
-  color: #9a3412;
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
 }
 
 .banner.draw {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e3a8a;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-ink);
 }
 
 .banner.danger {
   background: var(--danger-soft);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
   color: var(--danger-ink);
 }
 
@@ -253,7 +253,7 @@
 
 .player-card.active {
   border-color: var(--accent);
-  background: #f0fdfa;
+  background: var(--player-active);
 }
 
 .player-card::after {
@@ -320,7 +320,7 @@
 
 .player-clock.low {
   color: var(--danger);
-  border-color: #fecaca;
+  border-color: var(--danger-border);
   background: var(--danger-soft);
   animation: clock-pulse 1s ease-in-out infinite;
 }
@@ -363,7 +363,7 @@
 
 .player-card.offline {
   opacity: 0.78;
-  border-color: #fecaca;
+  border-color: var(--danger-border);
 }
 
 .move-list {
@@ -480,7 +480,7 @@
 }
 
 .ghost-btn.danger {
-  border-color: #fecaca;
+  border-color: var(--danger-border);
   color: var(--danger-ink);
   background: var(--danger-soft);
 }
@@ -494,7 +494,7 @@
 .room-chip button:hover,
 .ghost-btn:hover {
   background: var(--accent-soft);
-  border-color: #99f6e4;
+  border-color: var(--accent-border);
   color: var(--accent-ink);
 }
 
@@ -587,7 +587,7 @@
     padding: 0.5rem 0.7rem max(0.55rem, env(safe-area-inset-bottom));
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
-    box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--footer-shadow);
   }
 
   .status-main {
@@ -919,7 +919,7 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(15, 23, 42, 0.38);
+  background: var(--overlay);
 }
 
 .shortcut-sheet {

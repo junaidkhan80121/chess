@@ -15,7 +15,7 @@
   background:
     radial-gradient(ellipse 70% 55% at 15% 10%, var(--bg-accent), transparent 55%),
     radial-gradient(ellipse 55% 45% at 90% 85%, rgba(15, 118, 110, 0.08), transparent 50%),
-    linear-gradient(180deg, #f7f9fb 0%, var(--bg) 100%);
+    linear-gradient(180deg, var(--lobby-top) 0%, var(--bg) 100%);
   z-index: 0;
 }
 
@@ -66,8 +66,16 @@
   color: var(--accent-ink);
 }
 
-.lobby-profile-btn {
+.lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
   margin-top: 0.7rem;
+}
+
+.lobby-profile-btn,
+.lobby-mode-btn {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
@@ -79,7 +87,8 @@
   box-shadow: var(--shadow);
 }
 
-.lobby-profile-btn:hover {
+.lobby-profile-btn:hover,
+.lobby-mode-btn:hover {
   border-color: var(--accent);
   color: var(--accent-ink);
 }
@@ -138,7 +147,7 @@
 .mode-tabs button.active {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--tab-shadow);
 }
 
 .field {
@@ -170,7 +179,7 @@
 }
 
 .field input::placeholder {
-  color: #94a3b8;
+  color: var(--placeholder);
 }
 
 .lobby-cta {
@@ -180,7 +189,7 @@
   padding: 0.85rem 1.1rem;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   cursor: pointer;
   transition: background 0.15s ease, transform 0.12s ease;
@@ -202,7 +211,7 @@
   padding: 0.65rem 0.8rem;
   border-radius: var(--radius-sm);
   background: var(--danger-soft);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
   color: var(--danger-ink);
   font-size: 0.9rem;
 }
