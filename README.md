@@ -15,6 +15,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Reconnect with a 90s grace period if a player drops; game pauses while they are offline
 - Move history, draw offers, and mutual rematch
 - Abort before the first move (no Elo change) and resign with a confirmation step
+- Leave asks for confirmation during a live game so a seat is not given up by accident
 - Board themes: Walnut, Emerald, Midnight, Ivory, Rosewood, Slate (saved locally)
 - Light and dark mode for the site chrome, saved locally and defaulting to the system setting
 - Flip board, copy PGN, and pre-moves (queue a move on opponent’s turn)

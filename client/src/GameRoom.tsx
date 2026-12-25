@@ -39,7 +39,7 @@ const SHORTCUTS = [
   { keys: "P", action: "Copy PGN" },
   { keys: "D", action: "Toggle dark mode" },
   { keys: "Q / R / B / N", action: "Choose a promotion piece" },
-  { keys: "Esc", action: "Cancel selection, promotion, premove, or resign" },
+  { keys: "Esc", action: "Cancel selection, promotion, premove, resign, or leave" },
   { keys: "?", action: "Show this shortcut list" },
 ] as const;
 
@@ -114,6 +114,7 @@ export function GameRoom({
   const [pieceSet, setPieceSet] = useState<PieceSetId>(() => loadPieceSet());
   const [flipped, setFlipped] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const movesEndRef = useRef<HTMLLIElement | null>(null);
   const boardRef = useRef<ChessBoardHandle | null>(null);
@@ -272,10 +273,24 @@ export function GameRoom({
     !state.paused &&
     state.moves.length > 0;
   const gameAborted = state.status === "ended" && !!state.result?.toLowerCase().includes("abort");
+  const needsLeaveConfirm = !isSpectator && state.status === "playing";
 
   useEffect(() => {
     if (!canResign) setConfirmResign(false);
   }, [canResign]);
+
+  useEffect(() => {
+    if (!needsLeaveConfirm) setConfirmLeave(false);
+  }, [needsLeaveConfirm]);
+
+  function requestLeave() {
+    if (!needsLeaveConfirm) {
+      onLeave();
+      return;
+    }
+    setConfirmResign(false);
+    setConfirmLeave(true);
+  }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -290,6 +305,11 @@ export function GameRoom({
         }
         if (shortcutsOpen) {
           setShortcutsOpen(false);
+          event.preventDefault();
+          return;
+        }
+        if (confirmLeave) {
+          setConfirmLeave(false);
           event.preventDefault();
           return;
         }
@@ -343,7 +363,7 @@ export function GameRoom({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirmResign, shortcutsOpen, state.moves.length, muted]);
+  }, [confirmLeave, confirmResign, shortcutsOpen, state.moves.length, muted]);
 
   let statusText = "";
   if (!connected) statusText = "Reconnecting…";
@@ -474,7 +494,12 @@ export function GameRoom({
         >
           Keys
         </button>
-        <button type="button" className="leave-btn" onClick={onLeave}>
+        <button
+          type="button"
+          className="leave-btn"
+          onClick={requestLeave}
+          aria-expanded={needsLeaveConfirm ? confirmLeave : undefined}
+        >
           Leave
         </button>
       </header>
@@ -517,6 +542,27 @@ export function GameRoom({
             </button>
             <button type="button" className="ghost-btn" onClick={() => setConfirmResign(false)}>
               Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {confirmLeave && (
+        <div className="banner danger" role="dialog" aria-label="Confirm leave">
+          <span>Leave this game? Your seat will be given up.</span>
+          <div className="banner-actions">
+            <button
+              type="button"
+              className="ghost-btn danger"
+              onClick={() => {
+                setConfirmLeave(false);
+                onLeave();
+              }}
+            >
+              Leave
+            </button>
+            <button type="button" className="ghost-btn" onClick={() => setConfirmLeave(false)}>
+              Stay
             </button>
           </div>
         </div>
@@ -708,7 +754,10 @@ export function GameRoom({
             <button
               type="button"
               className="ghost-btn danger"
-              onClick={() => setConfirmResign(true)}
+              onClick={() => {
+                setConfirmLeave(false);
+                setConfirmResign(true);
+              }}
               aria-expanded={confirmResign}
             >
               Resign
