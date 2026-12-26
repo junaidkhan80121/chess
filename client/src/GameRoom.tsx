@@ -198,7 +198,7 @@ export function GameRoom({
     const url = `${window.location.origin}${window.location.pathname}?code=${state.roomId}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Blade Chess", url, text: `Join my game: ${state.roomId}` });
+        await navigator.share({ title: "Chessly", url, text: `Join my game: ${state.roomId}` });
         return;
       }
       await navigator.clipboard.writeText(url);
@@ -394,7 +394,7 @@ export function GameRoom({
       <div className="game-bg" aria-hidden />
 
       <header className="game-header">
-        <div className="brand-mini">Blade Chess</div>
+        <div className="brand-mini">Chessly</div>
         <div className="header-chips">
           <div className="room-chip time-chip-badge" title="Time control">
             <span>Clock</span>

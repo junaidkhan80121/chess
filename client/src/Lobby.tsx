@@ -149,7 +149,7 @@ export function Lobby({
 
       <header className="lobby-hero">
         <p className="lobby-eyebrow">Online chess</p>
-        <h1 className="lobby-brand">Blade Chess</h1>
+        <h1 className="lobby-brand">Chessly</h1>
         <p className="lobby-tagline">
           Play a friend, find a rated match, or practice against the bot.
         </p>

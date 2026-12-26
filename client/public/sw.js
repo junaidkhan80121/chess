@@ -1,4 +1,4 @@
-const CACHE = "blade-chess-v1";
+const CACHE = "chessly-v1";
 const PRECACHE = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/favicon.svg"];
 
 self.addEventListener("install", (event) => {

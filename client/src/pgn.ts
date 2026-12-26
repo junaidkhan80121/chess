@@ -30,9 +30,9 @@ export function buildPgn(state: RoomState): string {
 
   chess.header(
     "Event",
-    "Blade Chess",
+    "Chessly",
     "Site",
-    typeof window !== "undefined" ? window.location.host : "Blade Chess",
+    typeof window !== "undefined" ? window.location.host : "Chessly",
     "Date",
     date,
     "Round",

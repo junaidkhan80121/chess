@@ -1,6 +1,6 @@
 {
-  "name": "Blade Chess",
-  "short_name": "Blade Chess",
+  "name": "Chessly",
+  "short_name": "Chessly",
   "description": "Play chess online with clocks, chat, and video.",
   "start_url": "/",
   "display": "standalone",

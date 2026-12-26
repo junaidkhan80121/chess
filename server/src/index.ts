@@ -810,7 +810,7 @@ io.on("connection", (socket: Socket) => {
       if (playAi) {
         room.players.push({
           id: `bot:${roomId}`,
-          name: `Blade Bot (${difficulty})`,
+          name: `Chessly Bot (${difficulty})`,
           color: "b",
           token: newSeatToken(),
           connected: true,

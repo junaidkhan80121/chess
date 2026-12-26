@@ -1,4 +1,4 @@
-# Blade Chess
+# Chessly
 
 Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 
