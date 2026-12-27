@@ -7,7 +7,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Full chess rules via [chess.js](https://github.com/jhlywa/chess.js) (castling, en passant, promotion, check/mate, draws)
 - Time controls: **1 / 2 / 5 / 10 / 30 min** and **1 hour**, plus Fischer **increments** (+0 / +1 / +2 / +3 / +5 / +10)
 - **Play vs AI** (easy / medium / hard) or create/join multiplayer rooms
-- Move / capture / check / game-end **sounds** (mute toggle in-game)
+- Move / capture / check / game-end **sounds** (mute toggle and volume slider in-game, saved locally)
 - **Profile** — save a display name on this device and on the server; it is used when you create, join, or queue
 - In-game **chat** between players (quick messages + free text; spectators can chat too)
 - **WebRTC video call** between seated players (Socket.IO signaling; Start call / Accept; mic & camera toggles). Needs camera/mic permission; HTTPS (or localhost) required.

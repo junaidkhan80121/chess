@@ -66,6 +66,7 @@
 }
 
 .game-header {
+  z-index: 8;
   display: flex;
   align-items: center;
   justify-content: space-between;

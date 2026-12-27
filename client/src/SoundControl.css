@@ -1,0 +1,67 @@
+.sound-control {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.sound-control .mute-btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sound-control .volume-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding-inline: 0.4rem;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.sound-control button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.volume-panel {
+  position: fixed;
+  z-index: 15;
+  width: min(240px, calc(100vw - 24px));
+  padding: 0.85rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.volume-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.volume-heading span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.volume-panel input[type="range"] {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.volume-hint {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}

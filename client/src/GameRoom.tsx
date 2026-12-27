@@ -24,6 +24,7 @@ import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
 import { useVideoCall } from "./useVideoCall";
 import type { ChatMessage, Color, RoomState } from "./types";
 import type { ColorMode } from "./colorMode";
+import { SoundControl } from "./SoundControl";
 import "./GameRoom.css";
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -463,19 +464,14 @@ export function GameRoom({
             </select>
           </label>
         </div>
-        <button
-          type="button"
-          className="leave-btn mute-btn"
-          onClick={() => {
+        <SoundControl
+          muted={muted}
+          onToggleMute={() => {
             const next = !muted;
             setMuted(next);
             setMutedUi(next);
           }}
-          aria-pressed={muted}
-          title={muted ? "Unmute sounds (M)" : "Mute sounds (M)"}
-        >
-          {muted ? "Muted" : "Sound"}
-        </button>
+        />
         <button
           type="button"
           className="leave-btn"

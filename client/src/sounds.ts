@@ -1,7 +1,26 @@
 type SoundKind = "move" | "capture" | "check" | "castle" | "gameEnd" | "lowTime" | "chat";
 
 let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
 let muted = localStorage.getItem("blade-chess-mute") === "1";
+const VOLUME_KEY = "blade-chess-volume";
+
+function clampVolume(value: number): number {
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+
+function loadVolume(): number {
+  try {
+    const saved = localStorage.getItem(VOLUME_KEY);
+    if (saved === null || saved.trim() === "") return 100;
+    const value = Number(saved);
+    return Number.isFinite(value) ? clampVolume(value) : 100;
+  } catch {
+    return 100;
+  }
+}
+
+let volume = loadVolume();
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -9,8 +28,26 @@ function getCtx(): AudioContext | null {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = volume / 100;
+    master.connect(ctx.destination);
   }
   return ctx;
+}
+
+export function getVolume(): number {
+  return volume;
+}
+
+export function setVolume(next: number) {
+  if (!Number.isFinite(next)) return;
+  volume = clampVolume(next);
+  if (master) master.gain.value = volume / 100;
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume));
+  } catch {
+    /* Keep the volume for this session if storage is unavailable. */
+  }
 }
 
 export function isMuted(): boolean {
@@ -36,7 +73,7 @@ function tone(
   when = 0
 ) {
   const audio = getCtx();
-  if (!audio || muted) return;
+  if (!audio || muted || volume === 0) return;
   const t0 = audio.currentTime + when;
   const osc = audio.createOscillator();
   const g = audio.createGain();
@@ -46,13 +83,13 @@ function tone(
   g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
   osc.connect(g);
-  g.connect(audio.destination);
+  g.connect(master ?? audio.destination);
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }
 
 export function playSound(kind: SoundKind) {
-  if (muted) return;
+  if (muted || volume === 0) return;
   void getCtx()?.resume();
 
   switch (kind) {
