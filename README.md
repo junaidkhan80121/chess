@@ -14,6 +14,8 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Create or join rooms with a 6-character code (or shareable `?code=` link)
 - Reconnect with a 90s grace period if a player drops; game pauses while they are offline
 - Move history, draw offers, and mutual rematch
+- Replay a match from the move list: rewind, step forward, click a move, or press Play. Arrow keys step, Space plays or pauses
+
 - Abort before the first move (no Elo change) and resign with a confirmation step
 - Leave asks for confirmation during a live game so a seat is not given up by accident
 - Board themes: Walnut, Emerald, Midnight, Ivory, Rosewood, Slate (saved locally)
@@ -26,7 +28,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - **Rated matchmaking** — queue by clock and rating
 - Mobile polish and installable **PWA** (touch drag, larger targets, standalone display)
 - Drag-and-drop or click to move
-- Keyboard shortcuts: **F** flip, **M** mute, **C** chat, **P** copy PGN, **D** dark mode, **Q/R/B/N** promotion, **Esc** cancel, **?** help
+- Keyboard shortcuts: **←/→** replay, **Space** play, **F** flip, **M** mute, **C** chat, **P** copy PGN, **D** dark mode, **Q/R/B/N** promotion, **Esc** cancel, **?** help
 - On-board capture animations: the attacker strikes, the captured piece is sliced apart, sparks and a shockwave burst from the square
 - Authoritative server so both players stay in sync
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Socket } from "socket.io-client";
 import { ChessBoard, type ChessBoardHandle } from "./ChessBoard";
 import { summarizeCaptures, type CapturedPiece } from "./captured";
@@ -19,6 +19,7 @@ import {
 } from "./pieceSets";
 import { EvalBar } from "./EvalBar";
 import { buildPgn } from "./pgn";
+import { replayPositions } from "./replay";
 import { formatClock, timeControlLabel } from "./timeControls";
 import { isMuted, playSound, setMuted, soundForMove } from "./sounds";
 import { useVideoCall } from "./useVideoCall";
@@ -34,6 +35,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 const SHORTCUTS = [
+  { keys: "← / →", action: "Rewind or go forward through the moves" },
+  { keys: "Space", action: "Play or pause the move replay" },
+  { keys: "Home / End", action: "Jump to the start or the live position" },
   { keys: "F", action: "Flip the board" },
   { keys: "M", action: "Mute or unmute sounds" },
   { keys: "C", action: "Focus chat" },
@@ -117,7 +121,11 @@ export function GameRoom({
   const [confirmResign, setConfirmResign] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [reviewPly, setReviewPly] = useState<number | null>(null);
+  const [replaying, setReplaying] = useState(false);
   const movesEndRef = useRef<HTMLLIElement | null>(null);
+  const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+  const prevMoveCountRef = useRef(state.moves.length);
   const boardRef = useRef<ChessBoardHandle | null>(null);
   const chatRef = useRef<GameChatHandle | null>(null);
   const soundKeyRef = useRef<string | null>(null);
@@ -139,9 +147,77 @@ export function GameRoom({
     myColor,
   });
 
+  const positions = useMemo(() => replayPositions(state.moves), [state.moves]);
+  const livePly = Math.min(state.moves.length, Math.max(0, positions.length - 1));
+  const ply = reviewPly == null ? livePly : Math.max(0, Math.min(reviewPly, livePly));
+  const reviewing = reviewPly != null && ply < livePly;
+  const viewed = positions[ply] ?? positions[0];
+  const boardState: RoomState = reviewing && viewed
+    ? {
+        ...state,
+        fen: viewed.fen,
+        turn: viewed.turn,
+        inCheck: viewed.inCheck,
+        lastMove: viewed.lastMove,
+      }
+    : state;
+
   useEffect(() => {
+    setReviewPly(null);
+    setReplaying(false);
+    prevMoveCountRef.current = state.moves.length;
+  }, [state.roomId]);
+
+  useEffect(() => {
+    const next = livePly;
+    const prev = prevMoveCountRef.current;
+    prevMoveCountRef.current = next;
+    setReviewPly((cur) => {
+      if (cur == null) return null;
+      if (next === 0) return null;
+      if (cur > next) return null;
+      if (next > prev && cur === prev) return null;
+      return cur;
+    });
+    if (next === 0) setReplaying(false);
+  }, [livePly]);
+
+  useEffect(() => {
+    if (reviewing) {
+      activeMoveRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
     movesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [state.moves.length]);
+  }, [state.moves.length, ply, reviewing]);
+
+  useEffect(() => {
+    if (!replaying) return;
+    if (ply >= livePly) {
+      setReplaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      const next = ply + 1;
+      setReviewPly(next >= livePly ? null : next);
+    }, 800);
+    return () => window.clearTimeout(id);
+  }, [replaying, ply, livePly]);
+
+  function goToPly(next: number) {
+    setReplaying(false);
+    const clamped = Math.max(0, Math.min(next, livePly));
+    setReviewPly(clamped >= livePly ? null : clamped);
+  }
+
+  function toggleReplay() {
+    if (livePly === 0) return;
+    if (replaying) {
+      setReplaying(false);
+      return;
+    }
+    if (ply >= livePly) setReviewPly(0);
+    setReplaying(true);
+  }
 
   useEffect(() => {
     const last = state.lastMove;
@@ -357,6 +433,33 @@ export function GameRoom({
         setShortcutsOpen((v) => !v);
         return;
       }
+      if (livePly > 0 && !confirmLeave && !confirmResign) {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          goToPly(ply - 1);
+          return;
+        }
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          goToPly(ply + 1);
+          return;
+        }
+        if (event.key === "Home") {
+          event.preventDefault();
+          goToPly(0);
+          return;
+        }
+        if (event.key === "End") {
+          event.preventDefault();
+          goToPly(livePly);
+          return;
+        }
+        if (event.key === " " || event.code === "Space") {
+          event.preventDefault();
+          toggleReplay();
+          return;
+        }
+      }
       if (key === "q" || key === "r" || key === "b" || key === "n") {
         if (boardRef.current?.choosePromotion(key)) event.preventDefault();
       }
@@ -364,13 +467,15 @@ export function GameRoom({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirmLeave, confirmResign, shortcutsOpen, state.moves.length, muted]);
+  }, [confirmLeave, confirmResign, shortcutsOpen, state.moves.length, muted, livePly, ply, replaying]);
 
   let statusText = "";
   if (!connected) statusText = "Reconnecting…";
   else if (state.paused || opponentDisconnected) statusText = "Opponent disconnected — game paused";
   else if (state.status === "waiting") statusText = "Waiting for opponent…";
-  else if (state.status === "ended") statusText = state.result || "Game over";
+  else if (reviewing) {
+    statusText = ply === 0 ? "Reviewing the starting position" : `Reviewing after ${state.moves[ply - 1]}`;
+  } else if (state.status === "ended") statusText = state.result || "Game over";
   else if (state.vsAi && state.turn === "b") statusText = "Bot is thinking…";
   else if (state.inCheck) statusText = `${state.turn === "w" ? "White" : "Black"} is in check`;
   else statusText = `${state.turn === "w" ? "White" : "Black"} to move`;
@@ -384,7 +489,9 @@ export function GameRoom({
     });
   }
 
-  const captures = summarizeCaptures(state.moves);
+  const captures = summarizeCaptures(state.moves.slice(0, ply));
+  const shownTurn = reviewing ? boardState.turn : state.turn;
+  const shownPlaying = state.status === "playing" && !state.paused && !reviewing;
   const topCaptures = topIsBlack ? captures.byBlack : captures.byWhite;
   const bottomCaptures = topIsBlack ? captures.byWhite : captures.byBlack;
   const topLead = topIsBlack ? captures.blackLead : captures.whiteLead;
@@ -543,6 +650,19 @@ export function GameRoom({
         </div>
       )}
 
+      {reviewing && (
+        <div className="banner review" role="status">
+          <span>
+            {state.status === "playing"
+              ? "Viewing an earlier position. The live game is still going."
+              : "Replaying this match."}
+          </span>
+          <button type="button" className="ghost-btn" onClick={() => goToPly(livePly)}>
+            {state.status === "playing" ? "Back to live" : "Back to final position"}
+          </button>
+        </div>
+      )}
+
       {confirmLeave && (
         <div className="banner danger" role="dialog" aria-label="Confirm leave">
           <span>Leave this game? Your seat will be given up.</span>
@@ -602,16 +722,17 @@ export function GameRoom({
 
         <main className="board-panel">
           <div className="board-with-eval">
-            <EvalBar fen={state.fen} active={showEval} orientation={boardOrientation} />
+            <EvalBar fen={boardState.fen} active={showEval} orientation={boardOrientation} />
             <ChessBoard
               ref={boardRef}
-              state={state}
+              state={boardState}
               myColor={myColor}
               isSpectator={isSpectator}
               onMove={onMove}
               theme={boardTheme}
               pieceSet={pieceSet}
               orientation={boardOrientation}
+              preview={reviewing}
             />
           </div>
         </main>
@@ -620,11 +741,7 @@ export function GameRoom({
           <PlayerCard
             label={topIsBlack ? "Black" : "White"}
             name={(topIsBlack ? black : white)?.name || "Waiting…"}
-            active={
-              state.status === "playing" &&
-              !state.paused &&
-              state.turn === (topIsBlack ? "b" : "w")
-            }
+            active={shownPlaying && shownTurn === (topIsBlack ? "b" : "w")}
             you={myColor === (topIsBlack ? "b" : "w")}
             connected={(topIsBlack ? black : white)?.connected ?? false}
             present={!!(topIsBlack ? black : white)}
@@ -640,15 +757,20 @@ export function GameRoom({
             materialLead={topLead}
             pieceSet={pieceSet}
           />
-          <MoveList pairs={movePairs} endRef={movesEndRef} />
+          <MoveList
+            pairs={movePairs}
+            endRef={movesEndRef}
+            activeRef={activeMoveRef}
+            ply={ply}
+            livePly={livePly}
+            replaying={replaying}
+            onSelect={goToPly}
+            onTogglePlay={toggleReplay}
+          />
           <PlayerCard
             label={topIsBlack ? "White" : "Black"}
             name={(topIsBlack ? white : black)?.name || "Waiting…"}
-            active={
-              state.status === "playing" &&
-              !state.paused &&
-              state.turn === (topIsBlack ? "w" : "b")
-            }
+            active={shownPlaying && shownTurn === (topIsBlack ? "w" : "b")}
             you={myColor === (topIsBlack ? "w" : "b")}
             connected={(topIsBlack ? white : black)?.connected ?? false}
             present={!!(topIsBlack ? white : black)}
@@ -676,7 +798,7 @@ export function GameRoom({
 
       <footer className="game-footer">
         <div className="status-block">
-          <p key={statusText} className={`status-main ${state.inCheck && !state.paused ? "check" : ""}`}>
+          <p key={statusText} className={`status-main ${boardState.inCheck && !state.paused ? "check" : ""}`}>
             {statusText}
           </p>
           <p className="status-sub">{youLabel}</p>
@@ -907,28 +1029,110 @@ function PlayerCard({
 function MoveList({
   pairs,
   endRef,
+  activeRef,
+  ply,
+  livePly,
+  replaying,
+  onSelect,
+  onTogglePlay,
 }: {
   pairs: { num: number; white?: string; black?: string }[];
   endRef: RefObject<HTMLLIElement | null>;
+  activeRef: RefObject<HTMLButtonElement | null>;
+  ply: number;
+  livePly: number;
+  replaying: boolean;
+  onSelect: (ply: number) => void;
+  onTogglePlay: () => void;
 }) {
+  const canReplay = livePly > 0;
+  const activeIndex = ply - 1;
+
   return (
     <div className="move-list" aria-label="Move history">
-      <h2 className="move-list-title">Moves</h2>
+      <div className="move-list-head">
+        <h2 className="move-list-title">Moves</h2>
+        <span className="move-list-count">
+          {livePly === 0 ? "Start" : `${ply} / ${livePly}`}
+        </span>
+      </div>
+      <div className="replay-controls" role="group" aria-label="Replay controls">
+        <button type="button" onClick={() => onSelect(0)} disabled={!canReplay || ply === 0} aria-label="Go to start">
+          |◀
+        </button>
+        <button type="button" onClick={() => onSelect(ply - 1)} disabled={!canReplay || ply === 0} aria-label="Previous move">
+          ◀
+        </button>
+        <button
+          type="button"
+          className="replay-play"
+          onClick={onTogglePlay}
+          disabled={!canReplay}
+          aria-label={replaying ? "Pause replay" : "Play moves"}
+          aria-pressed={replaying}
+        >
+          {replaying ? "Pause" : "Play"}
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelect(ply + 1)}
+          disabled={!canReplay || ply >= livePly}
+          aria-label="Next move"
+        >
+          ▶
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelect(livePly)}
+          disabled={!canReplay || ply >= livePly}
+          aria-label="Go to latest move"
+        >
+          ▶|
+        </button>
+      </div>
       {pairs.length === 0 ? (
         <p className="move-list-empty">No moves yet</p>
       ) : (
         <ol className="move-list-rows">
-          {pairs.map((pair, idx) => (
-            <li
-              key={pair.num}
-              className="move-row"
-              ref={idx === pairs.length - 1 ? endRef : undefined}
-            >
-              <span className="move-num">{pair.num}.</span>
-              <span className="move-san">{pair.white}</span>
-              <span className="move-san">{pair.black || ""}</span>
-            </li>
-          ))}
+          {pairs.map((pair, idx) => {
+            const whitePly = idx * 2 + 1;
+            const blackPly = idx * 2 + 2;
+            return (
+              <li
+                key={pair.num}
+                className="move-row"
+                ref={idx === pairs.length - 1 ? endRef : undefined}
+              >
+                <span className="move-num">{pair.num}.</span>
+                {pair.white ? (
+                  <button
+                    type="button"
+                    className={`move-san ${activeIndex === whitePly - 1 ? "active" : ""}`}
+                    ref={activeIndex === whitePly - 1 ? activeRef : undefined}
+                    aria-current={activeIndex === whitePly - 1 ? "true" : undefined}
+                    onClick={() => onSelect(whitePly)}
+                  >
+                    {pair.white}
+                  </button>
+                ) : (
+                  <span className="move-san" />
+                )}
+                {pair.black ? (
+                  <button
+                    type="button"
+                    className={`move-san ${activeIndex === blackPly - 1 ? "active" : ""}`}
+                    ref={activeIndex === blackPly - 1 ? activeRef : undefined}
+                    aria-current={activeIndex === blackPly - 1 ? "true" : undefined}
+                    onClick={() => onSelect(blackPly)}
+                  >
+                    {pair.black}
+                  </button>
+                ) : (
+                  <span className="move-san" />
+                )}
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>

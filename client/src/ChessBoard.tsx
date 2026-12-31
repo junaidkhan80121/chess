@@ -24,6 +24,8 @@ interface Props {
   theme?: BoardThemeId;
   pieceSet?: PieceSetId;
   orientation?: Color;
+  /** Historical position: show the board, but do not accept moves or play capture effects. */
+  preview?: boolean;
 }
 
 type PieceType = "k" | "q" | "r" | "b" | "n" | "p";
@@ -65,6 +67,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
   theme = "walnut",
   pieceSet = "classic",
   orientation: orientationProp,
+  preview = false,
 }, ref) {
   const boardRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -92,6 +95,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
 
   const myTurn = !!myColor && myColor === state.turn;
   const canMoveNow =
+    !preview &&
     !isSpectator &&
     !moving &&
     state.status === "playing" &&
@@ -99,6 +103,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
     myTurn;
 
   const canPremovement =
+    !preview &&
     !isSpectator &&
     !moving &&
     state.status === "playing" &&
@@ -144,12 +149,12 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
   }, [state.roomId]);
 
   useEffect(() => {
-    if (state.status !== "playing" || state.paused) {
+    if (preview || state.status !== "playing" || state.paused) {
       setPremovement(null);
       setSelected(null);
       setPendingPromotion(null);
     }
-  }, [state.status, state.paused]);
+  }, [preview, state.status, state.paused, state.fen]);
 
   // Fire queued premove when it becomes our turn
   useEffect(() => {
@@ -368,7 +373,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
   const lastTo = lastMove?.to;
   const moveKey = lastMove ? `${lastMove.from}${lastMove.to}${lastMove.san}${state.fen}` : null;
   const [initialMoveKey] = useState(moveKey);
-  const shouldSlide = !!moveKey && moveKey !== initialMoveKey;
+  const shouldSlide = !preview && !!moveKey && moveKey !== initialMoveKey;
 
   const slides = new Map<string, { dx: number; dy: number }>();
   if (shouldSlide && lastMove) {
@@ -450,7 +455,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
         ref={boardRef}
         className={`board ${orientation === "b" ? "flipped" : ""}`}
         role="grid"
-        aria-label="Chess board"
+        aria-label={preview ? "Chess board, reviewing an earlier position" : "Chess board"}
       >
         {ranks.map((rank, ri) =>
           files.map((file, fi) => {
@@ -492,7 +497,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
                 onDragOver={(e) => onSquareDragOver(e, sq)}
                 onDragLeave={() => setDragOver((cur) => (cur === sq ? null : cur))}
                 onDrop={(e) => onSquareDrop(e, sq)}
-                disabled={!canSelect && !isSpectator}
+                disabled={preview || (!canSelect && !isSpectator)}
                 aria-label={ariaForSquare(sq)}
               >
                 {fi === 0 && <span className="coord rank">{rank}</span>}
