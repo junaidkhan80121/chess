@@ -80,7 +80,7 @@ function tone(
   osc.type = type;
   osc.frequency.setValueAtTime(frequency, t0);
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
   osc.connect(g);
   g.connect(master ?? audio.destination);
@@ -94,28 +94,28 @@ export function playSound(kind: SoundKind) {
 
   switch (kind) {
     case "move":
-      tone(420, 0.07, "triangle", 0.06);
-      tone(560, 0.05, "sine", 0.04, 0.03);
+      tone(480, 0.038, "triangle", 0.06);
+      tone(640, 0.026, "sine", 0.035, 0.014);
       break;
     case "capture":
-      tone(180, 0.09, "square", 0.07);
-      tone(90, 0.14, "sawtooth", 0.05, 0.02);
-      tone(320, 0.06, "triangle", 0.04, 0.08);
+      tone(200, 0.05, "square", 0.07);
+      tone(100, 0.075, "sawtooth", 0.05, 0.01);
+      tone(360, 0.032, "triangle", 0.04, 0.04);
       break;
     case "check":
-      tone(660, 0.08, "square", 0.06);
-      tone(880, 0.1, "triangle", 0.05, 0.07);
-      tone(1100, 0.12, "sine", 0.04, 0.14);
+      tone(700, 0.045, "square", 0.06);
+      tone(920, 0.055, "triangle", 0.05, 0.035);
+      tone(1180, 0.065, "sine", 0.04, 0.07);
       break;
     case "castle":
-      tone(300, 0.06, "triangle", 0.05);
-      tone(380, 0.06, "triangle", 0.05, 0.05);
-      tone(460, 0.08, "sine", 0.04, 0.1);
+      tone(320, 0.034, "triangle", 0.05);
+      tone(400, 0.034, "triangle", 0.05, 0.028);
+      tone(500, 0.042, "sine", 0.04, 0.055);
       break;
     case "gameEnd":
-      tone(520, 0.12, "sine", 0.07);
-      tone(390, 0.14, "triangle", 0.06, 0.1);
-      tone(260, 0.22, "sine", 0.05, 0.22);
+      tone(520, 0.08, "sine", 0.07);
+      tone(390, 0.09, "triangle", 0.06, 0.07);
+      tone(260, 0.14, "sine", 0.05, 0.14);
       break;
     case "lowTime":
       tone(880, 0.05, "square", 0.045);

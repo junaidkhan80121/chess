@@ -44,7 +44,7 @@ export interface ChessBoardHandle {
 const SPARKS = Array.from({ length: 12 }, (_, i) => ({
   angle: i * 30 + ((i * 17) % 13),
   dist: 0.45 + ((i * 7) % 5) * 0.09,
-  delay: ((i * 5) % 4) * 0.02,
+  delay: ((i * 5) % 4) * 0.012,
 }));
 
 function squareColor(file: number, rank: number): "light" | "dark" {
@@ -426,7 +426,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
         { transform: "translate(2px, -1px)" },
         { transform: "translate(0, 0)" },
       ],
-      { duration: 320, delay: 240, easing: "ease-out" }
+      { duration: 200, delay: 155, easing: "ease-out" }
     );
   }, [isCaptureFx, moveKey]);
 
