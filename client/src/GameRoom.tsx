@@ -26,6 +26,7 @@ import { useVideoCall } from "./useVideoCall";
 import type { ChatMessage, Color, RoomState } from "./types";
 import type { ColorMode } from "./colorMode";
 import { SoundControl } from "./SoundControl";
+import { VoiceReview } from "./VoiceReview";
 import "./GameRoom.css";
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -42,6 +43,7 @@ const SHORTCUTS = [
   { keys: "M", action: "Mute or unmute sounds" },
   { keys: "C", action: "Focus chat" },
   { keys: "P", action: "Copy PGN" },
+  { keys: "V", action: "Play the voice review after a game" },
   { keys: "D", action: "Toggle dark mode" },
   { keys: "Q / R / B / N", action: "Choose a promotion piece" },
   { keys: "Esc", action: "Cancel selection, promotion, premove, resign, or leave" },
@@ -121,6 +123,7 @@ export function GameRoom({
   const [confirmResign, setConfirmResign] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [voiceReviewSignal, setVoiceReviewSignal] = useState(0);
   const [reviewPly, setReviewPly] = useState<number | null>(null);
   const [replaying, setReplaying] = useState(false);
   const movesEndRef = useRef<HTMLLIElement | null>(null);
@@ -428,6 +431,12 @@ export function GameRoom({
         void copyPgn();
         return;
       }
+      if (key === "v") {
+        if (state.status !== "ended" || state.moves.length === 0) return;
+        event.preventDefault();
+        setVoiceReviewSignal((n) => n + 1);
+        return;
+      }
       if (event.key === "?" || (event.key === "/" && event.shiftKey)) {
         event.preventDefault();
         setShortcutsOpen((v) => !v);
@@ -467,7 +476,7 @@ export function GameRoom({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirmLeave, confirmResign, shortcutsOpen, state.moves.length, muted, livePly, ply, replaying]);
+  }, [confirmLeave, confirmResign, shortcutsOpen, state.moves.length, state.status, muted, livePly, ply, replaying]);
 
   let statusText = "";
   if (!connected) statusText = "Reconnecting…";
@@ -795,6 +804,16 @@ export function GameRoom({
           />
         </aside>
       </div>
+
+      <VoiceReview
+        available={state.status === "ended" && state.moves.length > 0}
+        moves={state.moves}
+        result={state.result}
+        roomId={state.roomId}
+        muted={muted}
+        startSignal={voiceReviewSignal}
+        onShowPly={goToPly}
+      />
 
       <footer className="game-footer">
         <div className="status-block">
