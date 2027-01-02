@@ -19,7 +19,7 @@
 
 .eval-fill {
   width: 100%;
-  transition: flex-grow 0.35s ease;
+  transition: flex-grow 0.18s ease;
   min-height: 2%;
 }
 

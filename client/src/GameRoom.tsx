@@ -202,7 +202,7 @@ export function GameRoom({
     const id = window.setTimeout(() => {
       const next = ply + 1;
       setReviewPly(next >= livePly ? null : next);
-    }, 800);
+    }, 520);
     return () => window.clearTimeout(id);
   }, [replaying, ply, livePly]);
 

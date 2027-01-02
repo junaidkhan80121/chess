@@ -210,14 +210,14 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  padding: 0.7rem 0.85rem;
+  gap: 0.45rem 0.75rem;
+  padding: 0.85rem 0.95rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   position: relative;
   overflow: hidden;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .captured-row {
@@ -225,14 +225,14 @@
   align-items: center;
   flex-wrap: wrap;
   width: 100%;
-  min-height: 18px;
-  gap: 0;
+  min-height: 24px;
+  gap: 0.1rem;
 }
 
 .captured-piece {
-  width: 22px;
-  height: 22px;
-  margin-right: -6px;
+  width: 26px;
+  height: 26px;
+  margin-right: -4px;
   display: inline-flex;
 }
 
@@ -268,7 +268,7 @@
 }
 
 .player-color {
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -276,7 +276,8 @@
 }
 
 .player-name {
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 700;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -286,7 +287,7 @@
 .player-rating {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--muted);
   white-space: nowrap;
@@ -307,13 +308,13 @@
 
 .player-clock {
   font-variant-numeric: tabular-nums;
-  font-size: 1.1rem;
+  font-size: 1.28rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  min-width: 4.5rem;
+  min-width: 5.2rem;
   text-align: right;
-  padding: 0.3rem 0.55rem;
-  border-radius: 6px;
+  padding: 0.42rem 0.7rem;
+  border-radius: 8px;
   color: var(--ink);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -375,11 +376,11 @@
 
 .move-list {
   margin-top: 0;
-  padding: 0.65rem 0.75rem;
+  padding: 0.8rem 0.85rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  max-height: 280px;
+  max-height: 320px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -393,8 +394,8 @@
 }
 
 .move-list-title {
-  margin: 0 0 0.4rem;
-  font-size: 0.72rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -402,7 +403,7 @@
 }
 
 .move-list-count {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--muted);
 }
@@ -419,8 +420,8 @@
   background: var(--surface-2);
   color: var(--ink);
   border-radius: 6px;
-  min-height: 32px;
-  padding: 0.2rem 0.45rem;
+  min-height: 36px;
+  padding: 0.28rem 0.5rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -455,9 +456,9 @@
 
 .move-row {
   display: grid;
-  grid-template-columns: 2rem 1fr 1fr;
+  grid-template-columns: 2.1rem 1fr 1fr;
   gap: 0.35rem;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   color: var(--ink);
 }
 
@@ -474,8 +475,9 @@ button.move-san {
   background: transparent;
   color: inherit;
   text-align: left;
-  padding: 0.12rem 0.3rem;
-  border-radius: 4px;
+  padding: 0.28rem 0.4rem;
+  border-radius: 6px;
+  min-height: 32px;
   cursor: pointer;
   font: inherit;
 }
@@ -683,7 +685,7 @@ button.move-san.active {
   }
 
   .player-card {
-    padding: 0.42rem 0.65rem;
+    padding: 0.62rem 0.75rem;
   }
 
   .info-panel .player-card {
@@ -778,7 +780,7 @@ button.move-san.active {
   order: 3;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.8rem;
 }
 
 .board-panel {
@@ -788,18 +790,18 @@ button.move-san.active {
 @media (min-width: 900px) {
   .game-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
     grid-template-rows: auto;
     align-items: stretch;
-    gap: 1rem;
-    max-width: 1280px;
+    gap: 1.1rem;
+    max-width: 1360px;
     margin-inline: auto;
     width: 100%;
   }
 
   .game-layout.with-video {
-    grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
-    max-width: 1280px;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+    max-width: 1360px;
   }
 
   .video-rail {
@@ -847,9 +849,10 @@ button.move-san.active {
   .player-card {
     flex-direction: column;
     align-items: stretch;
-    min-height: 96px;
+    min-height: 112px;
     justify-content: center;
-    gap: 0.45rem;
+    gap: 0.55rem;
+    padding: 0.9rem 1rem;
   }
 
   .player-rating {
@@ -857,18 +860,19 @@ button.move-san.active {
   }
 
   .captured-piece {
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
   }
 
   .player-clock {
     width: 100%;
     text-align: center;
-    font-size: 1.25rem;
+    font-size: 1.55rem;
+    padding: 0.5rem 0.7rem;
   }
 
   .move-list {
-    max-height: min(36vh, 280px);
+    max-height: min(38vh, 320px);
     flex: 1;
   }
 
@@ -883,7 +887,7 @@ button.move-san.active {
 
 @media (min-width: 1200px) {
   .game-layout.with-video {
-    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr) minmax(210px, 250px);
+    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr) minmax(260px, 320px);
     max-width: 1480px;
   }
 
@@ -1058,8 +1062,8 @@ button.move-san.active {
   }
 
   .player-card {
-    min-height: 72px;
-    padding: 0.5rem 0.7rem;
+    min-height: 84px;
+    padding: 0.6rem 0.8rem;
   }
 
   .move-list {

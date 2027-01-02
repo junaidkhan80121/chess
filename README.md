@@ -23,7 +23,7 @@ Animated multiplayer chess with proper FIDE rules and cinematic capture combat.
 - Light and dark mode for the site chrome, saved locally and defaulting to the system setting
 - Flip board, copy PGN, and pre-moves (queue a move on opponent’s turn)
 - Takeback requests (mutual accept; auto-accepted vs AI)
-- Piece sets: Classic / Modern / Mono
+- Piece sets: Classic, Modern, and Mono, each with its own piece shapes
 - Engine eval bar for spectators and finished games
 - **Elo ratings** — every finished match between two players updates both ratings; the result screen shows the new Elo and the change
 - **Rated matchmaking** — queue by clock and rating

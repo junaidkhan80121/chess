@@ -12,11 +12,11 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.55rem 0.85rem;
+  padding: 0.7rem 0.95rem;
   border: none;
   background: transparent;
   color: var(--ink);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -45,7 +45,7 @@
 }
 
 .chat-messages {
-  max-height: 140px;
+  max-height: 168px;
   overflow-y: auto;
   padding: 0.15rem 0.85rem 0.55rem;
   display: flex;
@@ -63,7 +63,7 @@
   display: flex;
   gap: 0.45rem;
   align-items: baseline;
-  font-size: 0.88rem;
+  font-size: 0.95rem;
   line-height: 1.35;
 }
 
@@ -106,8 +106,9 @@
   background: var(--surface-2);
   color: var(--muted);
   border-radius: 6px;
-  padding: 0.25rem 0.55rem;
-  font-size: 0.72rem;
+  padding: 0.38rem 0.65rem;
+  font-size: 0.78rem;
+  min-height: 32px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -138,7 +139,7 @@
   background: var(--surface);
   color: var(--ink);
   font-size: 0.9rem;
-  padding: 0.55rem 0.7rem;
+  padding: 0.65rem 0.75rem;
   outline: none;
 }
 
@@ -154,8 +155,8 @@
 .chat-form button {
   border: none;
   border-radius: var(--radius-sm);
-  padding: 0.55rem 0.85rem;
-  font-size: 0.8rem;
+  padding: 0.65rem 0.95rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--on-accent);
   background: var(--accent);
@@ -182,7 +183,7 @@
   }
 
   .chat-messages {
-    max-height: min(22vh, 180px);
+    max-height: min(24vh, 210px);
     flex: 1;
   }
 }

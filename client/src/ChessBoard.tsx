@@ -426,7 +426,7 @@ export const ChessBoard = forwardRef<ChessBoardHandle, Props>(function ChessBoar
         { transform: "translate(2px, -1px)" },
         { transform: "translate(0, 0)" },
       ],
-      { duration: 200, delay: 155, easing: "ease-out" }
+      { duration: 140, delay: 95, easing: "ease-out" }
     );
   }, [isCaptureFx, moveKey]);
 
